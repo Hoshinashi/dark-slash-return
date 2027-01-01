@@ -23,23 +23,30 @@ export class Game {
   /** r: a saved run to pick up again (see saveRun) */
   start(mode, chapter, diff, hero, r) {
     this.wipe(); this.mode = mode; this.diffId = diff; this.D = DIFFS[diff]; this.chapter = chapter; this.cards = {}; this.newHero(hero); this.demo = false;
-    Object.assign(this, { score: 0, kills: 0, combo: 0, comboT: 0, maxCombo: 0, earned: 0, ult: 0, taken: 0, perfects: 0, wave: 0, runT: 0, revived: false, rested: false, threat: mode === 'endless' ? 0 : (chapter - 1) * 0.9, tok: 0, state: 'play', phase: 'intro', phT: 0 });
-    if (r) { for (const k of ['score', 'kills', 'maxCombo', 'earned', 'ult', 'taken', 'perfects', 'runT', 'revived', 'rested']) this[k] = r[k] ?? this[k]; for (const c of CARDS) if (r.cards[c.id]) this.cards[c.id] = Math.min(c.max, r.cards[c.id]); this.wave = r.wave - 1; this.hero.hp = clamp(r.hp, 1, this.hero.maxHp); }
+    Object.assign(this, { score: 0, kills: 0, combo: 0, comboT: 0, maxCombo: 0, earned: 0, ult: 0, taken: 0, perfects: 0, wave: 0, reach: 0, runT: 0, revived: false, rested: false, threat: mode === 'endless' ? 0 : (chapter - 1) * 0.9, tok: 0, state: 'play', phase: 'intro', phT: 0 });
+    if (r) { const v = { ...r, ...r.from, reach: this.reachOf(r) }; for (const k of ['score', 'kills', 'maxCombo', 'earned', 'ult', 'taken', 'perfects', 'runT', 'revived', 'rested', 'reach']) this[k] = v[k] ?? this[k]; for (const c of CARDS) if (r.cards[c.id]) this.cards[c.id] = Math.min(c.max, r.cards[c.id]); this.wave = r.wave - 1; this.hero.hp = clamp(r.hp, 1, this.hero.maxHp); }
     this.applyTheme(mode === 'endless' ? CHAPTERS[(this.wave / 5 | 0) % 5] : CHAPTERS[chapter - 1]); this.audio.play(this.C.song); this.audio.level = 1; this.ui.banner(this.C.name, r ? `接續　${this.place(r.wave)}` : mode === 'endless' ? '長夜　無盡' : this.C.sub);
     const pend = r ? r.pend : !!this.save.shop.start; this.snap(this.wave + 1, pend, pend && r && Array.isArray(r.deal) ? { deal: r.deal, swaps: r.swaps | 0 } : {}); if (pend) this.timers.push({ t: 1.6, f: () => this.offer(true) });
   }
   place(w) { return this.mode === 'endless' ? `第 ${w} 更` : w > this.C.waves.length ? this.C.bossName : `第 ${w} 波`; }
 
-  /* ---------- saved run: written at every checkpoint, so closing the page mid-fight costs at most one wave ---------- */
+  /* ---------- saved run: written at every checkpoint, so closing the page mid-fight costs at most one wave ----------
+     A wave that is picked up again is fought from its start, so what it had already paid is taken back (`from`); otherwise reopening the page would pay it twice. */
+  get tally() { const { score, kills, maxCombo, earned, ult, perfects } = this; return { score, kills, maxCombo, earned, ult, perfects }; }
   snap(wave, pend, more) { if (this.mode !== 'story' && this.mode !== 'endless') return; this.cp = { wave, pend, ...more }; this.saveRun(); }
   saveRun() {
-    const h = this.hero; if (!this.cp || this.state === 'end' || h.dead || h.hp < 1) return; this.svT = 0; const { mode, chapter, score, kills, maxCombo, earned, ult, taken, perfects, runT, revived, rested } = this;
-    this.save.run = { v: 1, mode, chapter, diff: this.diffId, hero: h.id, ...this.cp, cards: { ...this.cards }, hp: h.hp, score, kills, maxCombo, earned, ult, taken, perfects, runT, revived, rested }; this.persist();
+    const h = this.hero; if (!this.cp || this.state === 'end' || h.dead || h.hp < 1) return; this.svT = 0; const { mode, chapter, score, kills, maxCombo, earned, ult, taken, perfects, runT, revived, rested, reach } = this;
+    this.save.run = { v: 1, mode, chapter, diff: this.diffId, hero: h.id, ...this.cp, cards: { ...this.cards }, hp: h.hp, score, kills, maxCombo, earned, ult, taken, perfects, runT, revived, rested, reach }; this.persist();
   }
-  /** pay out the lights of a run that is being dropped */
-  bank() { this.save.lights += Math.round(this.earned); this.earned = 0; this.cp = null; this.save.run = null; this.persist(); }
-  /** lights an early settlement pays right now */
-  get payout() { return Math.round(this.earned + (this.mode === 'endless' ? this.wave * 4 : 0)); }
+  /** furthest wave a run has started. r: this run or a saved one; older saves only know the wave they wait at */
+  reachOf(r) { return r.reach ?? Math.max(0, r.wave - (r.pend ? 1 : 0)); }
+  /** lights a run pays when it ends now; the long night adds 4 per wave */
+  payOf(r) { return Math.round((r.earned || 0) + (r.mode === 'endless' ? 4 * this.reachOf(r) : 0)); }
+  get payout() { return this.payOf(this); }
+  /** long-night records: kept however the run ends */
+  keepBest(r) { if (r.mode !== 'endless') return; const e = this.save.endless; e.score = Math.max(e.score, r.score || 0); e.wave = Math.max(e.wave, this.reachOf(r)); }
+  /** put a run down without a result screen. r: this run or the saved one */
+  bank(r = this) { this.save.lights += this.payOf(r); this.keepBest(r); this.earned = 0; this.cp = null; this.save.run = null; this.persist(); }
   settle() { if (this.phase === 'won' && this.mode === 'story') this.finish(true); else this.finish(false, true); }
   pickAt(w) { return this.mode === 'endless' ? w % 2 === 0 || w % 5 === 0 : w === 1 || w === 3 || w === 5; }
   applyTheme(c) { this.C = c; this.setTheme(c.theme); this.debris = this.debris.filter((d) => !d.rest); }
@@ -59,7 +66,7 @@ export class Game {
     q.sort((a, b) => a.at - b.at); this.queue = q; this.wTotal = q.length || 1; this.wKills = 0;
   }
   nextWave() {
-    this.wave++; this.snap(this.wave, false); const last = this.mode === 'endless' ? this.wave % 5 === 0 : this.wave > this.C.waves.length;
+    this.wave++; this.reach = Math.max(this.reach, this.wave); this.snap(this.wave, false, { from: this.tally }); const last = this.mode === 'endless' ? this.wave % 5 === 0 : this.wave > this.C.waves.length;
     if (this.mode === 'endless') { this.threat = this.wave * 0.55 + Math.max(0, this.wave - 12) * 0.4; if (this.wave % 5 === 1 && this.wave > 1) { const c = CHAPTERS[((this.wave - 1) / 5 | 0) % 5]; this.applyTheme(c); this.audio.play(c.song); this.ui.banner(c.name, `長夜 第 ${this.wave} 更${this.wave === WARD_FROM ? '　菁英帶上護盾了' : ''}`); } }
     if (last) { this.phase = 'bossin'; this.phT = 0; const bi = this.mode === 'endless' ? ((this.wave / 5 | 0) - 1) % 5 : this.chapter - 1; this.bossDef = CHAPTERS[bi]; this.audio.play(bi === 4 ? 'final' : 'boss', 0.2); this.audio.sfx('bossin'); this.ui.bossIntro(this.bossDef.bossName, this.bossDef.bossSub); this.shake(9); if (this.mode === 'story' && this.diffId !== 'hard' && !this.rested && this.hero.hp < this.hero.maxHp) { this.rested = true; this.heal(1); } return; } // one breather before the boss, and only one however often the run is reopened
     this.phase = 'wave'; this.buildWave(); this.audio.sfx('wave'); this.ui.wave(this.mode === 'endless' ? `第 ${this.wave} 更` : `${this.wave} / ${this.C.waves.length}`);
@@ -102,7 +109,7 @@ export class Game {
   finish(win, early) {
     if (this.state === 'end') return; this.state = 'end'; this.cp = null; this.save.run = null; const s = this.save; s.runs++; s.kills += this.kills; let stars = 0; let bonus = 0;
     if (this.mode === 'story') { if (win) { stars = 1 + (this.taken <= 2 ? 1 : 0) + (this.taken === 0 || this.maxCombo >= 40 ? 1 : 0); const k = `${this.chapter}-${this.diffId}`; const first = !s.stars[k]; bonus = Math.round((60 + this.chapter * 40) * this.D.light * (first ? 1.5 : 0.5)); s.stars[k] = Math.max(s.stars[k] || 0, stars); s.chapter = Math.max(s.chapter, Math.min(5, this.chapter + 1)); if (this.chapter === 5) s.cleared = true; s.best[k] = Math.max(s.best[k] || 0, this.score); } }
-    else { bonus = this.wave * 4; this.newBest = this.score > s.endless.score; s.endless.score = Math.max(s.endless.score, this.score); s.endless.wave = Math.max(s.endless.wave, this.wave); }
+    else { bonus = 4 * this.reach; this.newBest = this.score > s.endless.score; this.keepBest(this); }
     this.earned = Math.round(this.earned + bonus); s.lights += this.earned; this.persist(); this.audio.stop(0.6); this.audio.sfx(win ? 'win' : early ? 'buy' : 'lose'); this.ui.result({ win, stars, bonus, early }); if (early) this.phase = 'done';
   }
 
@@ -142,7 +149,7 @@ export class Game {
   }
   whirl(x, y, R) { this.slashes.push({ arc: true, x, y, R, t: 0, dur: 0.26, col: GOLD, a: rand(TAU) }); const ctx = { hit: new Set(), echo: true, dmg: 1, kills: 0, hits: 0 }; for (const e of [...this.enemies]) if (hyp(e.x - x, e.y - y) < R + e.r * 0.7) { const a = atan2(e.y - y, e.x - x) + Math.PI / 2; this.cut(e, cos(a), sin(a), ctx); } for (const b of this.bullets) if (!b.mine && hyp(b.x - x, b.y - y) < R) this.popBullet(b); }
   sweep(x0, y0, x1, y1, dx, dy, w, ctx) {
-    for (const e of [...this.enemies]) { if (e.dead || e.air || ctx.hit.has(e) || e.sp < 0.4) continue; const d = segDist(e.x, e.y, x0, y0, x1, y1); if (d < e.r + w) { ctx.hit.add(e); ctx.ox = x1; ctx.oy = y1; if (ctx.doom) { let q = ctx.doom.get(e); if (!q) ctx.doom.set(e, q = { n: 0, at: -1e9 }); if (ctx.at - q.at > 70) { q.n++; e.flash = 1; this.spark(e.x, e.y, 5, GOLD, 200); } q.at = ctx.at; continue; } if (this.cut(e, dx, dy, ctx) === 'block' && ctx === this.hero.dash) { const h = this.hero, bx = e.x - dx * (e.r + 15), by = e.y - dy * (e.r + 15); h.x = clamp(bx, this.b.l, this.b.r); h.y = clamp(by, this.b.t, this.b.b); ctx.sl && (ctx.sl.x1 = h.x, ctx.sl.y1 = h.y); this.endDash(true); return; } } }
+    for (const e of [...this.enemies]) { if (e.dead || e.air || ctx.hit.has(e) || e.sp < 0.4) continue; const d = segDist(e.x, e.y, x0, y0, x1, y1); if (d < (ctx.doom ? this.ultR(e) : e.r + w)) { ctx.hit.add(e); ctx.ox = x1; ctx.oy = y1; if (ctx.doom) { let q = ctx.doom.get(e); if (!q) ctx.doom.set(e, q = { n: 0, at: -1e9 }); if (ctx.at - q.at > 70) { q.n++; if (!this.refuses(e, dx, dy)) { e.flash = 1; this.spark(e.x, e.y, 5, GOLD, 200); } } q.at = ctx.at; continue; } if (this.cut(e, dx, dy, ctx) === 'block' && ctx === this.hero.dash) { const h = this.hero, bx = e.x - dx * (e.r + 15), by = e.y - dy * (e.r + 15); h.x = clamp(bx, this.b.l, this.b.r); h.y = clamp(by, this.b.t, this.b.b); ctx.sl && (ctx.sl.x1 = h.x, ctx.sl.y1 = h.y); this.endDash(true); return; } } }
     for (const b of this.bullets) if (!b.mine && !b.dead && segDist(b.x, b.y, x0, y0, x1, y1) < b.r + w + 6) { if (b.lance && b.hold > 0) continue; if (b.lance && ctx === this.hero.dash && this.boss && -(dx * b.vx + dy * b.vy) / (hyp(b.vx, b.vy) || 1) > 0.78) this.boss.sendBack(b); else this.popBullet(b); ctx.hits++; this.addUlt(1.5); this.score += 5; }
     for (const L of this.links()) { if (ctx.hit.has(L.id)) continue; const p = segCross(x0, y0, x1, y1, L.ax, L.ay, L.bx, L.by); if (p) { ctx.hit.add(L.id); ctx.hits++; this.spark(p[0], p[1], 14, CREAM, 300); this.pop('snap', p[0], p[1] - 24, 0.7, CREAM); this.audio.sfx('crit'); this.stop(0.06); this.shake(5); L.cut(p[0], p[1], dx, dy); } }
   }
@@ -150,11 +157,27 @@ export class Game {
   popBullet(b) { b.dead = true; this.spark(b.x, b.y, 5, 0xffb070, 170); this.scraps(b.x, b.y, 2, [0xffd9a0, 0xff7a4a], 90); }
 
   /* ---------- cutting ---------- */
+  get lineTol() { return 0.52 + 0.2 * this.c('crease'); }
+  /** some bodies only yield one way, whatever cuts them: cardboard along its dotted line, an open umbrella anywhere but its face */
+  oneWay(e) { return !!(e.armor || e.def.shut); }
+  refuses(e, dx, dy) { return !!((e.armor && lineDiff(atan2(dy, dx), e.line) >= this.lineTol) || (e.def.shut && e.def.shut(e, dx, dy))); }
+  /** how close the 燕返 path must come; a one-way body has to be cut as squarely as with a plain slash */
+  ultR(e) { return e.r + (this.oneWay(e) ? Math.min(24, this.width) : 24); }
+  /** the ways a drawn path P runs through a creature, one per pass: from where it enters to the farthest point it reaches inside */
+  passes(P, e) {
+    const R = this.ultR(e), out = []; let q = null; const end = () => { if (q && q.d > e.r * 0.5) out.push([q.x / q.d, q.y / q.d]); q = null; };
+    for (let i = 0; i < P.length - 1; i++) {
+      const [ax, ay] = P[i], dx = P[i + 1][0] - ax, dy = P[i + 1][1] - ay, fx = ax - e.x, fy = ay - e.y, a = dx * dx + dy * dy, b = fx * dx + fy * dy, s = Math.sqrt(Math.max(0, b * b - a * (fx * fx + fy * fy - R * R)));
+      const t0 = Math.max(0, (-b - s) / a), t1 = Math.min(1, (-b + s) / a); if (!(t0 < t1)) { end(); continue; }
+      if (t0 > 0) end(); q ??= { ox: ax + dx * t0, oy: ay + dy * t0, d: 0 }; const x = ax + dx * t1 - q.ox, y = ay + dy * t1 - q.oy, d = hyp(x, y); if (d > q.d) Object.assign(q, { x, y, d }); if (t1 < 1) end();
+    }
+    end(); return out;
+  }
   cut(e, dx, dy, ctx) {
     if (e.dead || e.air || e.sp < 0.4) return; const h = this.hero, def = DEFS[e.type]; let dmg = ctx.dmg || 1; const dir = atan2(dy, dx); if (ctx.focus) dmg += 1 + this.c('calm'); // a 凝神 cut always bites deeper
     // one 見切 per attack: the same wind-up can only be read once, so a creature held still by 凍墨 cannot be farmed
     const perfect = !ctx.echo && !ctx.ult && e.pf !== e.atk && ((e.st === 'wind' && e.wl < (h.id === 'owl' ? 0.55 : 0.3)) || e.st === 'leap' || e.st === 'charge'); let crit = false;
-    if (e.line !== null && e.line !== undefined && !ctx.ult) { const tol = 0.52 + 0.2 * this.c('crease'); if (lineDiff(dir, e.line) < tol) { crit = true; dmg += 2 + 2 * this.c('crease'); } else if (e.armor && !ctx.echo) { return this.block(e, dx, dy); } else if (e.armor) return; }
+    if (e.line !== null && e.line !== undefined && !ctx.ult) { if (lineDiff(dir, e.line) < this.lineTol) { crit = true; dmg += 2 + 2 * this.c('crease'); } else if (e.armor && !ctx.echo) { return this.block(e, dx, dy); } else if (e.armor) return; }
     if (!ctx.ult && def.onCut) { const r = def.onCut(e, this, dx, dy, ctx, perfect); if (r === 'block') return ctx.echo ? undefined : this.block(e, dx, dy); if (r === 'back') { crit = true; dmg += 2; this.pop('back', e.x, e.y - 38, 0.62, GOLD); } if (r === 'skip') return; }
     if (e.guard && (!ctx.ult || e.boss)) return ctx.echo || ctx.ult ? undefined : this.block(e, dx, dy); if (this.revengeT > 0) dmg *= 2; if (perfect) dmg += h.id === 'owl' ? 3 : 1;
     if (e.ward > 0) { e.ward--; e.flash = 1; e.recoil = 1; ctx.hits++; this.audio.sfx('block'); this.spark(e.x, e.y, 14, 0xbfe9ff, 280, dx, dy); this.scraps(e.x, e.y, 6, [0xf7f0e2, 0xbfe9ff], 200, dx, dy); if (!ctx.ult && !perfect) return 'hit'; }
@@ -252,7 +275,9 @@ export class Game {
   updateUlt(raw) {
     const u = this.ultS, h = this.hero; if (u.ph === 'draw') { u.t -= raw; if (u.t <= 0) this.ultGo(); return; }
     if (u.ph === 'run') { let step = u.speed * raw; while (step > 0 && u.i < u.pts.length - 1) { const [ax, ay] = [h.x, h.y], [bx, by] = u.pts[u.i + 1], d = hyp(bx - ax, by - ay) || 0.001, s = Math.min(d, step), dx = (bx - ax) / d, dy = (by - ay) / d; h.x += dx * s; h.y += dy * s; h.rot = atan2(dy, dx); u.d += s; this.sweep(ax, ay, h.x, h.y, dx, dy, 24, { hit: new Set(), doom: u.doom, at: u.d, hits: 0 }); step -= s; if (s >= d - 0.001) u.i++; } if (u.i >= u.pts.length - 1) { u.ph = 'hold'; u.t = 0.34; h.open = 1; } return; }
-    if (u.ph === 'hold') { u.t -= raw; h.open = 1; if (u.t <= 0) { this.ultS = null; h.inv = 0.9; h.dash = null; this.audio.sfx('ultcut'); this.shake(16); this.stop(0.09); this.gfx.post.flash = [1, 0.97, 0.88, 0.6]; this.gfx.post.ab = 0.02; this.vib([30, 30, 60]); let n = 0, left = ULT_BOSS_CUTS; const cut = (e, pass) => { if (e.dead || e.air) return; const a = rand(TAU); this.cut(e, cos(a), sin(a), { ult: true, pass, dmg: e.boss ? 4 : 6, hit: new Set(), kills: 0, hits: 0 }); }; const all = [...u.doom].filter(([e]) => !e.dead && !e.air); for (const [e] of all) if (!e.boss) { cut(e); n++; }
+    if (u.ph === 'hold') { u.t -= raw; h.open = 1; if (u.t <= 0) { this.ultS = null; h.inv = 0.9; h.dash = null; this.audio.sfx('ultcut'); this.shake(16); this.stop(0.09); this.gfx.post.flash = [1, 0.97, 0.88, 0.6]; this.gfx.post.ab = 0.02; this.vib([30, 30, 60]); let n = 0, left = ULT_BOSS_CUTS; const cut = (e, pass, way) => { if (e.dead || e.air) return; const a = rand(TAU), [dx, dy] = way || [cos(a), sin(a)]; this.cut(e, dx, dy, { ult: true, pass, dmg: e.boss ? 4 : 6, hit: new Set(), kills: 0, hits: 0 }); }; const all = [...u.doom].filter(([e]) => !e.dead && !e.air); for (const [e] of all) if (!e.boss) {
+        if (!this.oneWay(e)) { cut(e); n++; continue; } const ways = this.passes(u.pts, e), way = ways.find(([x, y]) => !this.refuses(e, x, y)); if (way) { cut(e, 0, way); n++; } else if (ways.length) this.block(e, ...ways[0]);
+      }
       // however often the path crosses a boss, and however many parts it has, only the first few cuts count
       const body = all.filter(([e]) => e.boss && !e.guard); for (let r = 0; r < ULT_BOSS_CUTS; r++) for (const [e, q] of body) if (left > 0 && q.n > r) { const i = ULT_BOSS_CUTS - left--; n++; if (i) this.timers.push({ t: i * 0.08, f: () => cut(e, i) }); else cut(e, i); } if (!body.length && all.some(([e]) => e.boss)) { const e = all.find(([q]) => q.boss)[0]; this.pop('block', e.x, e.y - e.r, 0.8, 0xc9d3ff); this.audio.sfx('block'); } if (n > 1) this.popNum(n, this.W / 2, this.H * 0.4, 2.2, GOLD); if (this.phase === 'tut') this.tutEvt('ult'); } }
   }
@@ -337,7 +362,7 @@ export class Game {
   /* ---------- tutorial ---------- */
   tutNext() {
     const n = ++this.tutN, u = this.ui, b = this, cx = this.W / 2, H = this.H; this.tutDone = false; this.tutT = 0; const S = (t, x, y, o = {}) => { const e = this.spawn(t, x, y, { plain: true, ...o }); return e; };
-    const steps = [() => u.tut('點一下，就斬向那裡', '移動和攻擊都用點的，試三次', 'tap'), () => { u.tut('點在妖怪身上', '裁開這兩隻紙蛙', 'tap'); S('frog', cx - 75, H * 0.42, { calm: 1 }); S('frog', cx + 75, H * 0.42, { calm: 1 }); }, () => { u.tut('滑動＝凝神：時間變慢，傷害 +1', '瞄準後放開。點一下裁不斷的厚紙，這樣一刀就斷', 'swipe'); b.hero.focusG = 1; for (let i = -1; i < 2; i++) { const e = S('moth', cx + i * 62, H * 0.34 + i * 26, { calm: 1, elite: 'ply' }); e.hp = e.maxHp = 2; } }, () => { u.tut('妖怪亮起白圈的瞬間出刀＝「見切」', '傷害更高、蓄力更快', 'time'); S('frog', cx, H * 0.36); }, () => { u.tut('紙箱很硬，只能沿著虛線裁', '從剪刀記號那一側，順著線劃過去', 'line'); S('box', cx, H * 0.4, { calm: 1, line: Math.PI / 2 }); }, () => { u.tut('燕返已滿！按右下角的剪刀', '時間靜止，畫一條路徑，一口氣全部裁開', 'ult'); b.ult = 100; for (let i = 0; i < 7; i++) S(i % 2 ? 'frog' : 'lantern', cx + cos(i * TAU / 7) * 130, H * 0.42 + sin(i * TAU / 7) * 150, { calm: 1 }); }, () => { u.tut(null); this.phase = 'done'; this.save.tut = true; this.persist(); u.banner('夜，才正要開始', ''); this.timers.push({ t: 1.8, f: () => this.ui.tutEnd() }); }];
+    const steps = [() => u.tut('點一下，就斬向那裡', '移動和攻擊都用點的，試三次', 'tap'), () => { u.tut('點在妖怪身上', '裁開這兩隻紙蛙', 'tap'); S('frog', cx - 75, H * 0.42, { calm: 1 }); S('frog', cx + 75, H * 0.42, { calm: 1 }); }, () => { u.tut('滑動＝凝神：時間變慢，傷害 +1', '瞄準後放開。點一下裁不斷的厚紙，這樣一刀就斷', 'swipe'); b.hero.focusG = 1; for (let i = -1; i < 2; i++) { const e = S('moth', cx + i * 62, H * 0.34 + i * 26, { calm: 1, elite: 'ply' }); e.hp = e.maxHp = 2; } }, () => { u.tut('妖怪亮起白圈的瞬間出刀＝「見切」', '傷害更高、蓄力更快', 'time'); S('frog', cx, H * 0.36); }, () => { u.tut('紙箱很硬，只能沿著虛線裁', '先飛到虛線的延長線上，再點紙箱', 'tap'); S('box', cx, H * 0.4, { calm: 1, line: Math.PI / 2 }); }, () => { u.tut('燕返已滿！按右下角的剪刀', '時間靜止，畫一條路徑，一口氣全部裁開', 'ult'); b.ult = 100; for (let i = 0; i < 7; i++) S(i % 2 ? 'frog' : 'lantern', cx + cos(i * TAU / 7) * 130, H * 0.42 + sin(i * TAU / 7) * 150, { calm: 1 }); }, () => { u.tut(null); this.phase = 'done'; this.save.tut = true; this.persist(); u.banner('夜，才正要開始', ''); this.timers.push({ t: 1.8, f: () => this.ui.tutEnd() }); }];
     steps[n] && steps[n]();
   }
   tutOk(d = 0.7) { if (this.tutDone) return; this.tutDone = true; this.audio.sfx('buy'); this.timers.push({ t: d, f: () => this.tutNext() }); }

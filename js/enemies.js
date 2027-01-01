@@ -43,7 +43,8 @@ export const DEFS = {
     const [dx, dy, d, a] = toHero(e, g); if (e.st === 'idle') { e.f = turn(e.f, a, 1.9 * dt); e.open = damp(e.open, 1, 8, dt); const s = d > 200 ? 1 : d < 130 ? -1 : 0; e.x += (dx / d * s - dy / d * 0.6 * e.sd) * 38 * dt; e.y += (dy / d * s + dx / d * 0.6 * e.sd) * 38 * dt; e.cd -= dt; if (!e.calm && e.cd <= 0 && g.take(e)) wind(e, g, 0.95); }
     else if (e.st === 'wind') { e.open = damp(e.open, 0.1, 7, dt); if (e.wl <= 0) { const n = 9 + Math.min(5, g.threat | 0), o = rand(TAU); for (let i = 0; i < n; i++) g.shoot(e.x, e.y, o + i * TAU / n, 150); g.audio.sfx('shot'); e.st = 'rest'; e.cd = 0.9; g.release(e); } }
     else if (e.st === 'rest') { e.cd -= dt; if (e.cd <= 0) idle(e, g, 1.8, 2.8); } },
-    onCut(e, g, dx, dy) { if (e.open < 0.6) return; return Math.abs(angDiff(atan2(-dy, -dx), e.f)) < 1.25 ? 'block' : 'back'; },
+    shut(e, dx, dy) { return e.open >= 0.6 && Math.abs(angDiff(atan2(-dy, -dx), e.f)) < 1.25; },
+    onCut(e, g, dx, dy) { if (e.open < 0.6) return; return this.shut(e, dx, dy) ? 'block' : 'back'; },
     glow(e, g, E) { if (e.open > 0.6 && e.sp >= 1) E.arc(g.gfx.r.beam, e.x, e.y, 41, 11, e.f - 1.2, e.f + 1.2, 0x9fc0ff, 0.9, 1); } },
   kite: { r: 21, hp: 2, score: 32, cols: [0xd9703a, 0xf7b65a, 0x3b8f88, 0x7fd0b8], init(e, g, o) { if (!o.mate) { const m = makeEnemy(g, 'kite', clamp(e.x + (e.x > g.W / 2 ? -150 : 150), g.b.l, g.b.r), e.y, { mate: e }); m.alt = 1; e.mate = m; e.lead = true; g.enemies.push(m); } else e.mate = o.mate; e.lt = rand(1.4, 2.4); }, upd(e, g, dt) {
     const m = e.mate, ok = m && !m.dead; e.z = 16; if (e.st === 'stun') { e.cd -= dt; e.rot += 9 * dt; if (e.cd <= 0) e.st = 'idle'; return; }
