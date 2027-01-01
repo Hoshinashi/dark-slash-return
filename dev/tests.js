@@ -159,6 +159,31 @@ const T = {
     check(!D.querySelector('#combo').classList.contains('on'), '教學結尾的大字底下不該還有連斬數字'); return `走完 ${steps.length} 步，結尾大字一行`;
   },
 
+  async 圖鑑() {
+    const D = () => W.document, look = () => { ui.title(); click('[data-a=book]'); return Object.fromEntries([...D().querySelectorAll('.mon')].map((m) => [m.querySelector('canvas').dataset.m, { no: m.classList.contains('no'), text: m.innerText.replace(/\s+/g, ' '), cv: m.querySelector('canvas') }])); };
+    const px = (cv) => cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, moves = async (cv) => { await sleep(200); let a = px(cv); for (let i = 0; i < 20; i++) { await sleep(60); const b = px(cv); if (b.some((v, k) => v !== a[k])) return true; a = b; } return false; };
+    const { TIPS } = await import('../js/data.js'), ids = Object.keys(TIPS), boss = ids.slice(-5), dark = (l) => Object.keys(l).filter((k) => l[k].no).join();
+
+    // 全新玩家：14 格全是會動的黑影，不透露名字
+    await open(null); let l = look(); check(ids.length === 14 && Object.keys(l).join() === ids.join(), '圖鑑沒有收錄全部 14 種妖怪'); check(dark(l) === ids.join(), '全新玩家不該看到任何妖怪'); check(!ids.some((k) => text('#scr').includes(TIPS[k][0])), '還沒遇過的妖怪不該露出名字');
+    await sleep(200); const d = px(l.frog.cv); let ink = 0, lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 250) { ink++; if (Math.max(d[i], d[i + 1], d[i + 2]) > 20) lit++; } check(ink > 300 && !lit, `影子應該全黑：${ink} 點裡有 ${lit} 點不是黑的`); check(await moves(l.frog.cv), '影子應該會動');
+    const gone = l.frog.cv; click('[data-a=title]'); await sleep(80); gone.width = gone.width; await sleep(150); check(!px(gone).some((v) => v), '離開圖鑑後，動畫應該停下來');
+
+    // 遇過就亮起來；裁開算一隻，菁英也算同一種；重打同一波，數量只增不減
+    await open(PLAYER); ui.on.play('story', 1); g.hero.inv = 1e9; step(6, () => g.enemies.length > 2); l = look(); check(!l.frog.no && l.frog.text.includes(TIPS.frog[1]) && l.frog.text.includes('裁開 0 隻') && l.moth.no, `遇到紙蛙後，圖鑑不對：${l.frog.text}`); check(await moves(l.frog.cv), '遇過的妖怪應該會動');
+    ui.hide(); ui.on.play('story', 1); if (D().querySelector('[data-k=go]')) click('[data-k=go]'); g.hero.inv = 1e9; step(6, () => g.enemies.length > 1); g.spawn('frog', 200, 200, { elite: 'gold' }); const fr = g.enemies.filter((e) => e.type === 'frog' && !e.dead); for (const e of fr) { g.kill(e, 1, 0); g.kill(e, 1, 0); } ui.on.pause(); check(stored().book.frog === fr.length, `裁開 ${fr.length} 隻紙蛙，存檔記了 ${stored().book.frog}`);
+    await open(); click('[data-k=go]'); check(g.kills === 0 && g.save.book.frog === fr.length, '接續後，這一局的擊殺回到開頭，圖鑑的數量要留著');
+    // 五隻魔王：整隻打倒才算一次，零件不算
+    for (let c = 1; c <= 5; c++) { await open({ ...PLAYER, chapter: 1, book: { moth: 1234 } }); toBoss(c); check(g.save.seen[boss[c - 1] + '2'] && !g.save.book[boss[c - 1]], '魔王登場時就該列入圖鑑，但還沒打倒'); g.hero.inv = 1e9; for (let i = 0; i < 9 && g.boss; i++) { for (const p of [...g.boss.parts]) if (g.boss && !p.dead) { const n = g.boss.parts.length; g.kill(p, 1, 0); if (g.boss && g.boss.parts.length > n) break; } step(2, () => !g.boss); } check(!g.boss, `第 ${c} 章魔王沒有倒下`); const b = g.save.book; check(b[boss[c - 1]] === 1 && Object.keys(b).every((k) => ids.includes(k)), `第 ${c} 章打倒魔王後，圖鑑記成 ${JSON.stringify(b)}`); g.finish(true); l = look(); check(l[boss[c - 1]].text.includes('打倒 1 次') && l.moth.text.includes('裁開 1,234 隻'), '畫面上的數量不對'); }
+
+    // 首頁示範、教學、自動玩家都不算
+    await open(PLAYER); const none = (who) => { for (const e of [...g.enemies]) g.kill(e, 1, 0); check(g.kills > 0 && !Object.keys(g.save.book).length, `${who}裁開的不該算進圖鑑`); }; step(4, () => g.enemies.length); none('首頁示範'); g.startTutorial(); g.kills = 0; g.spawn('frog', 200, 200); none('教學'); play('story', 1, { bot: true }); g.spawn('frog', 200, 200); none('自動玩家');
+    // 改版前的存檔：遇過的直接亮起來，通關過的魔王也算；清除進度後全部變回影子
+    await open({ ...PLAYER, chapter: 3, kills: 900, seen: { frog: 1, toad: 1, lantern: 1 }, stars: { '1-norm': 3 } }); l = look(); check(dark(l) === ids.filter((k) => !['frog', 'lantern', 'toad', 'dragon'].includes(k)).join(), `舊存檔應該亮起紙蛙、燈籠妖、千摺蟾、百節竹龍：還暗著 ${dark(l)}`); check(text('.note').includes('見過 4 / 14 種') && text('.note').includes('加入後起算'), '舊玩家應該看到數量從何時起算');
+    click('[data-a=title]'); click('[data-a=settings]'); click('[data-a=wipe]'); click('[data-a=wipe]'); check(dark(look()) === ids.join() && !text('.note').includes('起算'), '清除進度後，圖鑑應該變回全新');
+    return '14 種都有、影子會動不露名、數量含菁英和魔王、示範與教學不算、舊存檔相容';
+  },
+
   async 存檔與接續() {
     await open(PLAYER); ui.on.play('story', 3); g.hero.inv = 1e9; Object.assign(g, { wave: 3, phase: 'gap', phT: 1, earned: 37.4, score: 4321 }); g.cards = { echo: 1, long: 2 }; g.hero.hp = 2; step(0.5); check(g.wave === 4, '沒有進到第 4 波');
     await open(); check(text('#scr').includes('上次的夜，還沒裁完'), '重開後沒有詢問是否接續'); click('[data-k=go]'); const got = { ch: g.chapter, wave: g.wave + 1, hp: g.hero.hp, earned: Math.round(g.earned), cards: JSON.stringify(g.cards) };
