@@ -146,7 +146,9 @@ const T = {
       }
       g.update(1 / 60);
     }
-    check(g.save.tut, `教學停在第 ${seen + 1} 步：${steps[steps.length - 1]}`); return `走完 ${steps.length} 步`;
+    check(g.save.tut, `教學停在第 ${seen + 1} 步：${steps[steps.length - 1]}`);
+    const D = W.document, h = D.querySelector('#ban h2'), r = D.createRange(); r.selectNodeContents(h); check(text('#ban h2') === '夜，才正要開始' && new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size === 1 && h.scrollWidth <= W.innerWidth, '教學結尾的大字應該只有一行，也不超出畫面');
+    check(!D.querySelector('#combo').classList.contains('on'), '教學結尾的大字底下不該還有連斬數字'); return `走完 ${steps.length} 步，結尾大字一行`;
   },
 
   async 存檔與接續() {
