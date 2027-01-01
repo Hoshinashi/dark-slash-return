@@ -86,7 +86,17 @@ const T = {
     ]) { const r = ult(make(), pts); check(r === want, `燕返裁${name}：${r ? '裁開了' : '沒裁開'}，結果應該相反`); out.push(name); }
     const dart = (e, a) => { e.hp = e.maxHp = 9; const c = Math.cos(a), s = Math.sin(a); g.bullets.push({ mine: 'star', x: e.x - c * 60, y: e.y - s * 60, vx: c * 400, vy: s * 400, r: 11, t: 0, life: 1.6, target: e, hit: new Set() }); step(0.5); return 9 - e.hp; };
     for (const [name, make, a, want] of [['紙箱：沿虛線', () => put('box'), U, true], ['紙箱：橫向', () => put('box'), 0, false], ['傘：正面', () => brolly(), -U, false], ['傘：背後', () => brolly(), U, true]]) { const d = dart(make(), a); check(d > 0 === want, `紙飛鏢打${name}：傷害 ${d}`); }
-    return `燕返 ${out.length} 種路徑、紙飛鏢 4 種角度，都正確`;
+    // 點剪刀記號：裁不開的位置就飛到那一端，已經對準就直接裁
+    const tap = (x, y) => { g.hero.cool = 0; g.hero.dash = null; g.tap(x, y); step(0.5); }, Q = 25 * 1.75 + 16; let n = 0;
+    for (const line of [0, Math.PI / 4]) for (const s of [-1, 1]) for (const r of [40, 130]) for (let k = 0; k < 8; k++) {
+      const e = put('box', { line }), a = k * Math.PI / 4 + 0.01; Object.assign(g.hero, { x: e.x + r * Math.cos(a), y: e.y + r * Math.sin(a), vx: 0, vy: 0 }); const ok = !g.refuses(e, -Math.cos(a), -Math.sin(a)), mx = e.x + s * Q * Math.cos(line), my = e.y + s * Q * Math.sin(line); let hits = 0; g.block = () => hits++; tap(mx, my); delete g.block;
+      const at = `虛線 ${Math.round(line * 57.3)} 度、玩家在 ${k * 45} 度 ${r} 外`; check(!hits, `${at}：點剪刀記號被擋下`); if (ok) { check(e.dead, `${at}：已經對準，點剪刀應該直接裁開`); continue; }
+      check(!e.dead && Math.hypot(g.hero.x - mx, g.hero.y - my) < 3, `${at}：沒有飛到剪刀那一端`); tap(e.x, e.y); check(e.dead, `${at}：飛過去之後點紙箱，應該裁開`); n++;
+    }
+    { const e = put('box', { line: 0 }); e.x = g.b.l + 30; g.hero.x = e.x; g.hero.y = e.y + 120; tap(e.x - Q, e.y); check(!e.dead && Math.abs(g.hero.y - e.y) < 3 && g.hero.x < e.x, '剪刀記號在邊界外時，應該停在邊界上'); tap(e.x, e.y); check(e.dead, '從邊界應該裁得開'); }
+    { const e = put('box', { line: U }); g.hero.x = e.x; g.hero.y = e.y + 45; tap(e.x, e.y + 85); check(!e.dead && g.hero.y > e.y + 70, '對準時往外點，應該是後退，不是攻擊'); }
+    { const e = put('box', { line: U }); g.hero.x = e.x - 120; g.hero.y = e.y; tap(e.x, e.y); check(!e.dead, '從側面直接點紙箱，仍然要被擋下'); }
+    return `燕返 ${out.length} 種路徑、紙飛鏢 4 種角度、點剪刀記號 ${n} 種位置，都正確`;
   },
 
   async 長夜護盾() {
@@ -145,10 +155,10 @@ const T = {
     check(got.ch === 3 && got.wave === 4 && got.hp === 2 && got.earned === 37 && got.cards === '{"echo":1,"long":2}', `接續的內容不對：${JSON.stringify(got)}`);
     ui.on.pause(); check(W.document.querySelectorAll('.fold').length === 2, '暫停畫面應該列出兩張摺法'); click('[data-a=quit]'); check(text('#scr').includes('接續上次') && stored().run, '回首頁後應該保留進度');
     click('[data-a=resumeRun]'); click('[data-k=go]'); ui.on.pause(); const bank = g.save.lights, pay = g.payout; click('[data-a=settle]'); check(g.state === 'pause', '提早結算應該要按兩次'); click('[data-a=settle]'); check(g.save.lights === bank + pay && !stored().run, '提早結算的燈火不對，或進度沒有清掉');
-    ui.on.play('story', 5); g.hero.hp = 1; Object.assign(g, { wave: 5, phase: 'gap', phT: 1 }); step(0.1); check(g.hero.hp === 2, '魔王前應該補 1 顆心'); await open(); click('[data-k=go]'); g.hero.inv = 1e9; step(3); check(g.hero.hp === 2, '重開後不該再補一次');
+    ui.on.play('story', 5); g.hero.hp = 1; Object.assign(g, { wave: 5, phase: 'gap', phT: 1 }); step(0.1); check(g.hero.hp === 2, '魔王前應該補 1 顆心'); await open(); click('[data-k=go]'); g.hero.inv = 1e9; step(3); check(g.hero.hp === 2 && g.wave === 6, '重開後應該還是 2 顆心：不再補一次，也不會少掉補的那顆');
     // 同一波重開再打，不能重複賺
-    await open(PLAYER); ui.on.play('story', 1); Object.assign(g, { wave: 4, phase: 'gap', phT: 1, earned: 20, score: 500, kills: 30, ult: 40 }); step(0.1); g.hero.hp = 2; const half = () => { Object.assign(g, { earned: g.earned + 9, score: g.score + 300, kills: g.kills + 15, ult: g.ult + 30 }); g.saveRun(); };
-    for (let i = 0; i < 3; i++) { half(); await open(); check(text('[data-k=fresh]').includes('29 燈火'), `放下這局應該帶走已撿到的 29 燈火：${text('[data-k=fresh]')}`); click('[data-k=go]'); const v = [g.earned, g.score, g.kills, g.ult, g.hero.hp].join(); check(v === '20,500,30,40,2', `第 ${i + 1} 次重開後，燈火、分數、擊殺、燕返、紙心是 ${v}`); g.hero.inv = 1e9; check(step(4, () => g.phase === 'wave'), '沒有進到第 5 波'); }
+    await open(PLAYER); ui.on.play('story', 1); Object.assign(g, { wave: 4, phase: 'gap', phT: 1, earned: 20, score: 500, kills: 30, ult: 40 }); g.hero.hp = 2; step(0.1); const half = (i) => { g.hero.hp = [3, 1, 2][i]; Object.assign(g, { earned: g.earned + 9, score: g.score + 300, kills: g.kills + 15, ult: g.ult + 30 }); g.saveRun(); };
+    for (let i = 0; i < 3; i++) { half(i); await open(); check(text('[data-k=fresh]').includes('29 燈火'), `放下這局應該帶走已撿到的 29 燈火：${text('[data-k=fresh]')}`); click('[data-k=go]'); const v = [g.earned, g.score, g.kills, g.ult, g.hero.hp].join(); check(v === '20,500,30,40,2', `第 ${i + 1} 次重開後，燈火、分數、擊殺、燕返、紙心是 ${v}`); g.hero.inv = 1e9; check(step(4, () => g.phase === 'wave'), '沒有進到第 5 波'); }
     Object.assign(g, { queue: [], earned: 33 }); g.enemies.length = 0; step(0.3); await open(); click('[data-k=go]'); check(g.earned === 33, `打完的波次，燈火應該保留：${g.earned}`);
     // 長夜不管怎麼離開，紀錄和每更 4 燈火都要留下
     for (const how of ['提早結算', '重來', '放下這局', '倒下']) {

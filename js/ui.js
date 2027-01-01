@@ -44,7 +44,7 @@ export class UI {
   }
   /** an unfinished run was found: pick it up, or cash it in */
   askRun(r, on) {
-    const h = HEROES[r.hero], own = r.cards || {}, n = Math.round((r.from || r).earned || 0); this.show(`<div class="box pz"><h1>上次的夜，還沒裁完</h1><p><b>${this.runAt(r)}</b></p><p>${h.name}　${DIFFS[r.diff].name}　${ic('heart', 'rd')}${r.hp}　${ic('flame')}${n}</p>${this.folds(own)}<button class="pb big" data-k="go">接續<small>從這一波的開頭打起</small></button><button class="pb sm wide" data-k="fresh">放下這局<small>結算 ${this.game.payOf(r)} 燈火，重新開始</small></button><button class="pb sm wide ghost" data-k="back">稍後再說</button></div>`, 'dim');
+    const h = HEROES[r.hero], own = r.cards || {}, at = { ...r, ...r.from }; this.show(`<div class="box pz"><h1>上次的夜，還沒裁完</h1><p><b>${this.runAt(r)}</b></p><p>${h.name}　${DIFFS[r.diff].name}　${ic('heart', 'rd')}${at.hp}　${ic('flame')}${Math.round(at.earned || 0)}</p>${this.folds(own)}<button class="pb big" data-k="go">接續<small>從這一波的開頭打起</small></button><button class="pb sm wide" data-k="fresh">放下這局<small>結算 ${this.game.payOf(r)} 燈火，重新開始</small></button><button class="pb sm wide ghost" data-k="back">稍後再說</button></div>`, 'dim');
     this.scr.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { this.ck(); on[b.dataset.k](); }));
   }
   /** swap: { cost, have, go } to offer three other folds for lights */

@@ -24,15 +24,15 @@ export class Game {
   start(mode, chapter, diff, hero, r) {
     this.wipe(); this.mode = mode; this.diffId = diff; this.D = DIFFS[diff]; this.chapter = chapter; this.cards = {}; this.newHero(hero); this.demo = false;
     Object.assign(this, { score: 0, kills: 0, combo: 0, comboT: 0, maxCombo: 0, earned: 0, ult: 0, taken: 0, perfects: 0, wave: 0, reach: 0, runT: 0, revived: false, rested: false, threat: mode === 'endless' ? 0 : (chapter - 1) * 0.9, tok: 0, state: 'play', phase: 'intro', phT: 0 });
-    if (r) { const v = { ...r, ...r.from, reach: this.reachOf(r) }; for (const k of ['score', 'kills', 'maxCombo', 'earned', 'ult', 'taken', 'perfects', 'runT', 'revived', 'rested', 'reach']) this[k] = v[k] ?? this[k]; for (const c of CARDS) if (r.cards[c.id]) this.cards[c.id] = Math.min(c.max, r.cards[c.id]); this.wave = r.wave - 1; this.hero.hp = clamp(r.hp, 1, this.hero.maxHp); }
+    if (r) { const v = { ...r, ...r.from, reach: this.reachOf(r) }; for (const k of ['score', 'kills', 'maxCombo', 'earned', 'ult', 'taken', 'perfects', 'runT', 'revived', 'rested', 'reach']) this[k] = v[k] ?? this[k]; for (const c of CARDS) if (r.cards[c.id]) this.cards[c.id] = Math.min(c.max, r.cards[c.id]); this.wave = r.wave - 1; this.hero.hp = clamp(v.hp, 1, this.hero.maxHp); }
     this.applyTheme(mode === 'endless' ? CHAPTERS[(this.wave / 5 | 0) % 5] : CHAPTERS[chapter - 1]); this.audio.play(this.C.song); this.audio.level = 1; this.ui.banner(this.C.name, r ? `接續　${this.place(r.wave)}` : mode === 'endless' ? '長夜　無盡' : this.C.sub);
     const pend = r ? r.pend : !!this.save.shop.start; this.snap(this.wave + 1, pend, pend && r && Array.isArray(r.deal) ? { deal: r.deal, swaps: r.swaps | 0 } : {}); if (pend) this.timers.push({ t: 1.6, f: () => this.offer(true) });
   }
   place(w) { return this.mode === 'endless' ? `第 ${w} 更` : w > this.C.waves.length ? this.C.bossName : `第 ${w} 波`; }
 
   /* ---------- saved run: written at every checkpoint, so closing the page mid-fight costs at most one wave ----------
-     A wave that is picked up again is fought from its start, so what it had already paid is taken back (`from`); otherwise reopening the page would pay it twice. */
-  get tally() { const { score, kills, maxCombo, earned, ult, perfects } = this; return { score, kills, maxCombo, earned, ult, perfects }; }
+     A wave that is picked up again is fought from its start, so lights, hearts and the rest go back to what they were then (`from`); otherwise reopening the page would pay them twice. */
+  get tally() { const { score, kills, maxCombo, earned, ult, perfects } = this; return { score, kills, maxCombo, earned, ult, perfects, hp: this.hero.hp }; }
   snap(wave, pend, more) { if (this.mode !== 'story' && this.mode !== 'endless') return; this.cp = { wave, pend, ...more }; this.saveRun(); }
   saveRun() {
     const h = this.hero; if (!this.cp || this.state === 'end' || h.dead || h.hp < 1) return; this.svT = 0; const { mode, chapter, score, kills, maxCombo, earned, ult, taken, perfects, runT, revived, rested, reach } = this;
@@ -66,9 +66,11 @@ export class Game {
     q.sort((a, b) => a.at - b.at); this.queue = q; this.wTotal = q.length || 1; this.wKills = 0;
   }
   nextWave() {
-    this.wave++; this.reach = Math.max(this.reach, this.wave); this.snap(this.wave, false, { from: this.tally }); const last = this.mode === 'endless' ? this.wave % 5 === 0 : this.wave > this.C.waves.length;
+    this.wave++; this.reach = Math.max(this.reach, this.wave); const last = this.mode === 'endless' ? this.wave % 5 === 0 : this.wave > this.C.waves.length;
+    if (last && this.mode === 'story' && this.diffId !== 'hard' && !this.rested && this.hero.hp < this.hero.maxHp) { this.rested = true; this.heal(1); } // one breather before the boss, and only one however often the run is reopened; given before the snapshot, so reopening keeps it
+    this.snap(this.wave, false, { from: this.tally });
     if (this.mode === 'endless') { this.threat = this.wave * 0.55 + Math.max(0, this.wave - 12) * 0.4; if (this.wave % 5 === 1 && this.wave > 1) { const c = CHAPTERS[((this.wave - 1) / 5 | 0) % 5]; this.applyTheme(c); this.audio.play(c.song); this.ui.banner(c.name, `長夜 第 ${this.wave} 更${this.wave === WARD_FROM ? '　菁英帶上護盾了' : ''}`); } }
-    if (last) { this.phase = 'bossin'; this.phT = 0; const bi = this.mode === 'endless' ? ((this.wave / 5 | 0) - 1) % 5 : this.chapter - 1; this.bossDef = CHAPTERS[bi]; this.audio.play(bi === 4 ? 'final' : 'boss', 0.2); this.audio.sfx('bossin'); this.ui.bossIntro(this.bossDef.bossName, this.bossDef.bossSub); this.shake(9); if (this.mode === 'story' && this.diffId !== 'hard' && !this.rested && this.hero.hp < this.hero.maxHp) { this.rested = true; this.heal(1); } return; } // one breather before the boss, and only one however often the run is reopened
+    if (last) { this.phase = 'bossin'; this.phT = 0; const bi = this.mode === 'endless' ? ((this.wave / 5 | 0) - 1) % 5 : this.chapter - 1; this.bossDef = CHAPTERS[bi]; this.audio.play(bi === 4 ? 'final' : 'boss', 0.2); this.audio.sfx('bossin'); this.ui.bossIntro(this.bossDef.bossName, this.bossDef.bossSub); this.shake(9); return; }
     this.phase = 'wave'; this.buildWave(); this.audio.sfx('wave'); this.ui.wave(this.mode === 'endless' ? `第 ${this.wave} 更` : `${this.wave} / ${this.C.waves.length}`);
   }
   updateFlow(dt, raw, edt) {
@@ -119,7 +121,15 @@ export class Game {
   /** where to cut a creature: its centre, or a weak spot that 凝神 has just shown */
   spot(e) { return (this.reveal > 0 && e.boss && this.boss && this.boss.weakAt(e)) || [e.x, e.y]; }
   assist(a) { const h = this.hero; let best = null, bd = 0.24; for (const e of this.enemies) { if (e.air || e.sp < 0.4) continue; const [x, y] = this.spot(e), d = hyp(x - h.x, y - h.y); if (d > this.range + e.r + 20 || d < 12) continue; const k = Math.abs(angDiff(atan2(y - h.y, x - h.x), a)); if (k < bd) { bd = k; best = [x, y]; } } return best ? a + angDiff(atan2(best[1] - h.y, best[0] - h.x), a) * 0.72 : a; }
-  tap(x, y) { if (!this.canAct) return; const h = this.hero; let t = null, bd = 46; for (const e of this.enemies) { if (e.air) continue; const d = hyp(e.x - x, e.y - y) - e.r * 0.6; if (d < bd) { bd = d; t = e; } } const [tx, ty] = t ? this.spot(t) : [x, y], dx = tx - h.x, dy = ty - h.y, l = hyp(dx, dy); if (l < 8) return; this.dashTo(dx / l, dy / l, Math.min(this.range, l + (t ? t.r + 34 : 0))); }
+  /** where the scissor marks sit, past both ends of a dotted line */
+  marks(e) { const q = e.r * 1.75 + 16, c = cos(e.line) * q, s = sin(e.line) * q; return [[e.x - c, e.y - s], [e.x + c, e.y + s]]; }
+  /** Cuts towards the creature nearest the tap. On a scissor mark of cardboard that a straight cut would only bounce off, it flies to that end of the line instead. */
+  tap(x, y) {
+    if (!this.canAct) return; const h = this.hero; let t = null, bd = 46, end = null;
+    for (const e of this.enemies) { if (e.air) continue; const d = hyp(e.x - x, e.y - y) - e.r * 0.6; if (d < bd) { bd = d; t = e; end = null; } if (e.armor && e.sp >= 1 && this.refuses(e, e.x - h.x, e.y - h.y)) for (const m of this.marks(e)) { const k = hyp(m[0] - x, m[1] - y); if (k < 30 && k - 12 < bd) { bd = k - 12; t = e; end = m; } } }
+    const [tx, ty] = end ? [clamp(end[0], this.b.l, this.b.r), clamp(end[1], this.b.t, this.b.b)] : t ? this.spot(t) : [x, y], dx = tx - h.x, dy = ty - h.y, l = hyp(dx, dy); if (l < 8) return;
+    this.dashTo(dx / l, dy / l, Math.min(this.range, l + (t && !end ? t.r + 34 : 0)), end ? { past: t } : {});
+  }
   focusStart() { if (!this.canAct || this.state !== 'play' || this.hero.focusG < FOCUS_MIN) return false; this.focus = { dx: 0, dy: 0, len: 0 }; this.focusOut = false; return true; }
   focusAim(dx, dy) { if (!this.focus) return; const l = hyp(dx, dy), m = this.range * 1.12; if (l < 1) { this.focus.len = 0; return; } this.focus.dx = dx / l; this.focus.dy = dy / l; this.focus.len = Math.min(m, l * 1.8); }
   /** quick: a fast swipe gets the same gentle aim help a tap does; a deliberate aim is left exactly as drawn */
@@ -129,9 +139,10 @@ export class Game {
   ultGo() { const u = this.ultS; if (!u || u.ph !== 'draw') return; this.ui.ultHint(false); this.audio.muffle(false); if (!u.drawn || u.len < 60) { this.ultS = null; this.ult = 75; return; } u.ph = 'run'; u.d = 0; u.i = 0; u.speed = Math.max(2300, u.len / 0.55); u.doom = new Map(); this.audio.sfx('dash'); }
 
   /* ---------- dash ---------- */
+  /** o.past: a creature to slip past without touching it, stopping dead at the far end */
   dashTo(dx, dy, len, o = {}) {
     const h = this.hero; if (h.dash || h.cool > 0) { this.buf = { dx, dy, len, o, t: 0.2 }; return; } const b = this.b; let l = len; if (dx > 0) l = Math.min(l, (b.r - h.x) / dx); else if (dx < 0) l = Math.min(l, (b.l - h.x) / dx); if (dy > 0) l = Math.min(l, (b.b - h.y) / dy); else if (dy < 0) l = Math.min(l, (b.t - h.y) / dy); l = Math.max(l, 14);
-    h.dash = { sx: h.x, sy: h.y, dx, dy, len: l, t: 0, dur: Math.max(0.05, l / 2900), hit: new Set(), kills: 0, hits: 0, focus: !!o.focus }; h.rot = atan2(dy, dx); h.vx = h.vy = 0; h.dash.sl = this.slash(h.x, h.y, h.x, h.y, 26, o.focus ? 0xbfe9ff : GOLD); this.audio.sfx('dash'); this.puff(h.x, h.y, 2, 0xe8dcff, 0.3); if (this.phase === 'tut') this.tutEvt(o.focus ? 'focus' : 'dash');
+    h.dash = { sx: h.x, sy: h.y, dx, dy, len: l, t: 0, dur: Math.max(0.05, l / 2900), hit: new Set(o.past ? [o.past] : []), kills: 0, hits: 0, focus: !!o.focus, drift: o.past ? 0 : 110 }; h.rot = atan2(dy, dx); h.vx = h.vy = 0; h.dash.sl = this.slash(h.x, h.y, h.x, h.y, 26, o.focus ? 0xbfe9ff : GOLD); this.audio.sfx('dash'); this.puff(h.x, h.y, 2, 0xe8dcff, 0.3); if (this.phase === 'tut') this.tutEvt(o.focus ? 'focus' : 'dash');
   }
   get width() { return (13 * this.hero.def.width + (this.hero.id === 'swallow' && this.combo >= 10 ? 7 : 0)) * (1 + 0.35 * this.c('wide')); }
   slash(x0, y0, x1, y1, w, col, dur = 0.3) { const s = { x0, y0, x1, y1, w, col, t: 0, dur, live: true }; this.slashes.push(s); return s; }
@@ -140,7 +151,7 @@ export class Game {
     this.sweep(x0, y0, h.x, h.y, d.dx, d.dy, this.width, d); if (!h.dash) return; if (k >= 1) this.endDash();
   }
   endDash(block) {
-    const h = this.hero, d = h.dash; h.dash = null; d.sl.live = false; const whiff = !d.hits; h.cool = (block ? 0.24 : whiff ? 0.25 * Math.pow(0.6, this.c('quick')) : 0.05) * h.def.cd; h.inv = Math.max(h.inv, block ? 0.35 : 0.14); h.open = 1; h.vx = d.dx * (block ? -330 : 110); h.vy = d.dy * (block ? -330 : 110);
+    const h = this.hero, d = h.dash; h.dash = null; d.sl.live = false; const whiff = !d.hits; h.cool = (block ? 0.24 : whiff ? 0.25 * Math.pow(0.6, this.c('quick')) : 0.05) * h.def.cd; h.inv = Math.max(h.inv, block ? 0.35 : 0.14); h.open = 1; h.vx = d.dx * (block ? -330 : d.drift); h.vy = d.dy * (block ? -330 : d.drift);
     if (d.kills >= 2) { this.pop('multi', h.x, h.y - 46, 0.62, GOLD); this.popNum(d.kills, h.x + 46, h.y - 46, 0.9, GOLD); this.score += d.kills * d.kills * 10; this.addUlt(d.kills * 2); }
     if (block) return; const fdx = d.dx, fdy = d.dy;
     if (this.c('echo') && d.len > 50) { const D = { ...d }; this.timers.push({ t: 0.3, f: () => { this.slash(D.sx, D.sy, D.sx + fdx * D.len, D.sy + fdy * D.len, 22, 0x9fc4ff).live = false; this.audio.sfx('dash'); this.sweep(D.sx, D.sy, D.sx + fdx * D.len, D.sy + fdy * D.len, fdx, fdy, this.width, { hit: new Set(), echo: true, dmg: this.c('echo'), kills: 0, hits: 0 }); } }); }
@@ -362,7 +373,7 @@ export class Game {
   /* ---------- tutorial ---------- */
   tutNext() {
     const n = ++this.tutN, u = this.ui, b = this, cx = this.W / 2, H = this.H; this.tutDone = false; this.tutT = 0; const S = (t, x, y, o = {}) => { const e = this.spawn(t, x, y, { plain: true, ...o }); return e; };
-    const steps = [() => u.tut('點一下，就斬向那裡', '移動和攻擊都用點的，試三次', 'tap'), () => { u.tut('點在妖怪身上', '裁開這兩隻紙蛙', 'tap'); S('frog', cx - 75, H * 0.42, { calm: 1 }); S('frog', cx + 75, H * 0.42, { calm: 1 }); }, () => { u.tut('滑動＝凝神：時間變慢，傷害 +1', '瞄準後放開。點一下裁不斷的厚紙，這樣一刀就斷', 'swipe'); b.hero.focusG = 1; for (let i = -1; i < 2; i++) { const e = S('moth', cx + i * 62, H * 0.34 + i * 26, { calm: 1, elite: 'ply' }); e.hp = e.maxHp = 2; } }, () => { u.tut('妖怪亮起白圈的瞬間出刀＝「見切」', '傷害更高、蓄力更快', 'time'); S('frog', cx, H * 0.36); }, () => { u.tut('紙箱很硬，只能沿著虛線裁', '先飛到虛線的延長線上，再點紙箱', 'tap'); S('box', cx, H * 0.4, { calm: 1, line: Math.PI / 2 }); }, () => { u.tut('燕返已滿！按右下角的剪刀', '時間靜止，畫一條路徑，一口氣全部裁開', 'ult'); b.ult = 100; for (let i = 0; i < 7; i++) S(i % 2 ? 'frog' : 'lantern', cx + cos(i * TAU / 7) * 130, H * 0.42 + sin(i * TAU / 7) * 150, { calm: 1 }); }, () => { u.tut(null); this.phase = 'done'; this.save.tut = true; this.persist(); u.banner('夜，才正要開始', ''); this.timers.push({ t: 1.8, f: () => this.ui.tutEnd() }); }];
+    const steps = [() => u.tut('點一下，就斬向那裡', '移動和攻擊都用點的，試三次', 'tap'), () => { u.tut('點在妖怪身上', '裁開這兩隻紙蛙', 'tap'); S('frog', cx - 75, H * 0.42, { calm: 1 }); S('frog', cx + 75, H * 0.42, { calm: 1 }); }, () => { u.tut('滑動＝凝神：時間變慢，傷害 +1', '瞄準後放開。點一下裁不斷的厚紙，這樣一刀就斷', 'swipe'); b.hero.focusG = 1; for (let i = -1; i < 2; i++) { const e = S('moth', cx + i * 62, H * 0.34 + i * 26, { calm: 1, elite: 'ply' }); e.hp = e.maxHp = 2; } }, () => { u.tut('妖怪亮起白圈的瞬間出刀＝「見切」', '傷害更高、蓄力更快', 'time'); S('frog', cx, H * 0.36); }, () => { u.tut('紙箱很硬，只能沿著虛線裁', '點剪刀記號，飛到虛線那一端，再點紙箱', 'tap'); S('box', cx, H * 0.4, { calm: 1, line: Math.PI / 2 }); }, () => { u.tut('燕返已滿！按右下角的剪刀', '時間靜止，畫一條路徑，一口氣全部裁開', 'ult'); b.ult = 100; for (let i = 0; i < 7; i++) S(i % 2 ? 'frog' : 'lantern', cx + cos(i * TAU / 7) * 130, H * 0.42 + sin(i * TAU / 7) * 150, { calm: 1 }); }, () => { u.tut(null); this.phase = 'done'; this.save.tut = true; this.persist(); u.banner('夜，才正要開始', ''); this.timers.push({ t: 1.8, f: () => this.ui.tutEnd() }); }];
     steps[n] && steps[n]();
   }
   tutOk(d = 0.7) { if (this.tutDone) return; this.tutDone = true; this.audio.sfx('buy'); this.timers.push({ t: d, f: () => this.tutNext() }); }
