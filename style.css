@@ -1,6 +1,8 @@
 :root{--night:#14112e;--ink:#241c44;--cream:#f8ecd2;--red:#d8402c;--gold:#ffc861;--sz:clamp(14px,min(4.1vw,2.35vh),19px);--serif:"Noto Serif TC","Songti TC","Source Han Serif TC","PMingLiU",serif;--sans:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 html,body{height:100%;overflow:hidden;background:var(--night);overscroll-behavior:none;user-select:none;-webkit-user-select:none;touch-action:none;position:fixed;inset:0}
+/* Opened from the iPhone home screen, the page starts one status bar short and leaves an empty strip below it. iOS only fills the screen once the document itself is as tall as the screen, so it must not be position:fixed here. Browser tabs never match this. */
+@media (display-mode:standalone),(display-mode:fullscreen){html,body{position:static;height:100vh}}
 body{font:500 var(--sz)/1.5 var(--sans);color:var(--cream)}
 #c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
 #ui{position:fixed;inset:0;pointer-events:none}[hidden]{display:none!important}

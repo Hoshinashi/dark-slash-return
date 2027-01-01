@@ -46,6 +46,14 @@ const T = {
     g.update(1 / 60); g.render(); return '標題正常';
   },
 
+  async 滿版() { // iPhone 從主畫面開啟時，畫面先少一截，約一秒後才長高：遊戲要跟著補滿，進行中的一局也不能亂掉
+    const H = +frame.height, full = () => { const r = W.document.querySelector('#c').getBoundingClientRect(), u = W.document.querySelector('#ult').getBoundingClientRect(); return Math.abs(r.top) < 1 && Math.abs(r.bottom - W.innerHeight) < 1 && Math.abs(g.W / g.H - W.innerWidth / W.innerHeight) < 0.01 && W.innerHeight - u.bottom < 60; };
+    try {
+      frame.height = H - 62; await open(PLAYER); ui.on.play('story', 1); g.hero.inv = 1e9; step(3); check(full(), '畫面較矮時沒有鋪滿'); const n = g.enemies.length, k = g.score; frame.height = H; await sleep(300); check(full(), '畫面長高後，底部還留著空白'); check(g.enemies.length === n && g.score === k && g.hero.y <= g.b.b && g.enemies.every((e) => e.y <= g.b.b + 60), '畫面長高後，戰場亂掉了'); step(2);
+    } finally { frame.height = H; }
+    const M = W.matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches, pos = W.getComputedStyle(W.document.documentElement).position; check(M || pos === 'fixed', '用瀏覽器開啟時，不該套用主畫面 App 的版面'); return '長高 62 點後補滿，瀏覽器版面不受影響';
+  },
+
   async 觸控操作() {
     await open(PLAYER); play('story', 1, { hp: 9 }); g.phase = 'test'; g.hero.inv = 1e9; // test：不出怪
     const log = [], dash = g.dashTo.bind(g); g.dashTo = (x, y, l, o = {}) => { log.push({ a: Math.atan2(y, x), focus: !!o.focus }); dash(x, y, l, o); };
