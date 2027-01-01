@@ -27,7 +27,7 @@ export const CARDS = [
   { id: 'frost', name: '凍墨', desc: '見切時，全場定身 1.1 秒。同一次出招只觸發一次', max: 2, more: '定身延長', ico: 'frost' },
   { id: 'quick', name: '疾羽', desc: '落空後的硬直 −40%', max: 2, more: '再 −40%', ico: 'quick' },
   { id: 'return', name: '燕返', desc: '燕返蓄力 +35%', max: 3, more: '再 +35%', ico: 'ult' },
-  { id: 'calm', name: '凝神', desc: '凝神更久，且凝神斬傷害 +1', max: 2, more: '再延長、再 +1', ico: 'focus' },
+  { id: 'calm', name: '凝神', desc: '凝神更久，凝神斬傷害再 +1', max: 2, more: '再延長、再 +1', ico: 'focus' },
   { id: 'greed', name: '貪燈', desc: '燈火 +40%', max: 3, more: '再 +40%', ico: 'lamp' },
   { id: 'revenge', name: '逆羽', desc: '受傷時震開四周並清除彈幕', max: 1, ico: 'burst' },
   { id: 'mend', name: '補紙', desc: '立即補回 2 顆紙心', max: 9, more: '立即補回 2 顆紙心', ico: 'heart' },
@@ -36,7 +36,7 @@ const size = (n) => ['小', '中', '大'][n - 1];
 /** what a card does right now, at level n (pause screen) */
 export const CARD_NOW = {
   echo: (n) => `殘影再裁一次，傷害 ${n}`, whirl: (n) => `終點迴旋，範圍${size(n)}`, ember: (n) => `裁妖後延燒，範圍${size(n)}`, long: (n) => `斬擊距離 +${20 * n}%`, wide: (n) => `刀路寬度 +${35 * n}%`, star: (n) => `${5 + 25 * n}% 射出追蹤紙鏢`, gale: (n) => `斬後送出風刃，${n > 1 ? '大' : '小'}`, shield: (n) => `每 ${n > 1 ? 10 : 16} 秒一層護紙`,
-  crease: (n) => `沿虛線傷害 +${2 * n}`, frost: (n) => `見切後定身 ${(0.6 + 0.5 * n).toFixed(1)} 秒`, quick: (n) => `落空硬直 −${Math.round((1 - 0.6 ** n) * 100)}%`, return: (n) => `燕返蓄力 +${35 * n}%`, calm: (n) => `凝神更久，傷害 +${n}`, greed: (n) => `燈火 +${40 * n}%`, revenge: () => '受傷時震開並清彈幕',
+  crease: (n) => `沿虛線傷害 +${2 * n}`, frost: (n) => `見切後定身 ${(0.6 + 0.5 * n).toFixed(1)} 秒`, quick: (n) => `落空硬直 −${Math.round((1 - 0.6 ** n) * 100)}%`, return: (n) => `燕返蓄力 +${35 * n}%`, calm: (n) => `凝神更久，傷害共 +${n + 1}`, greed: (n) => `燈火 +${40 * n}%`, revenge: () => '受傷時震開並清彈幕',
 };
 // wave = [ [type,count,interval,delay], ... ]
 export const CHAPTERS = [

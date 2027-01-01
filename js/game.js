@@ -7,7 +7,7 @@ import { botThink } from './bot.js';
 
 const sin = Math.sin, cos = Math.cos, atan2 = Math.atan2;
 const RED = 0xff4b2e, GOLD = 0xffc861, CREAM = 0xfff1cf;
-const FOCUS_MIN = 0.25, ULT_BOSS_CUTS = 3; // gauge needed to slide into 凝神; cuts one 燕返 can land on a boss
+const FOCUS_MIN = 0.25, ULT_BOSS_CUTS = 3, SWAP_COST = 10, WARD_FROM = 21; // gauge needed to slide into 凝神; cuts one 燕返 can land on a boss; lights for the first card swap; endless wave from which elites carry a ward
 
 export class Game {
   constructor(gfx, audio, save, ui) {
@@ -26,12 +26,12 @@ export class Game {
     Object.assign(this, { score: 0, kills: 0, combo: 0, comboT: 0, maxCombo: 0, earned: 0, ult: 0, taken: 0, perfects: 0, wave: 0, runT: 0, revived: false, rested: false, threat: mode === 'endless' ? 0 : (chapter - 1) * 0.9, tok: 0, state: 'play', phase: 'intro', phT: 0 });
     if (r) { for (const k of ['score', 'kills', 'maxCombo', 'earned', 'ult', 'taken', 'perfects', 'runT', 'revived', 'rested']) this[k] = r[k] ?? this[k]; for (const c of CARDS) if (r.cards[c.id]) this.cards[c.id] = Math.min(c.max, r.cards[c.id]); this.wave = r.wave - 1; this.hero.hp = clamp(r.hp, 1, this.hero.maxHp); }
     this.applyTheme(mode === 'endless' ? CHAPTERS[(this.wave / 5 | 0) % 5] : CHAPTERS[chapter - 1]); this.audio.play(this.C.song); this.audio.level = 1; this.ui.banner(this.C.name, r ? `接續　${this.place(r.wave)}` : mode === 'endless' ? '長夜　無盡' : this.C.sub);
-    const pend = r ? r.pend : !!this.save.shop.start; this.snap(this.wave + 1, pend); if (pend) this.timers.push({ t: 1.6, f: () => this.offer(true) });
+    const pend = r ? r.pend : !!this.save.shop.start; this.snap(this.wave + 1, pend, pend && r && Array.isArray(r.deal) ? { deal: r.deal, swaps: r.swaps | 0 } : {}); if (pend) this.timers.push({ t: 1.6, f: () => this.offer(true) });
   }
   place(w) { return this.mode === 'endless' ? `第 ${w} 更` : w > this.C.waves.length ? this.C.bossName : `第 ${w} 波`; }
 
   /* ---------- saved run: written at every checkpoint, so closing the page mid-fight costs at most one wave ---------- */
-  snap(wave, pend) { if (this.mode !== 'story' && this.mode !== 'endless') return; this.cp = { wave, pend }; this.saveRun(); }
+  snap(wave, pend, more) { if (this.mode !== 'story' && this.mode !== 'endless') return; this.cp = { wave, pend, ...more }; this.saveRun(); }
   saveRun() {
     const h = this.hero; if (!this.cp || this.state === 'end' || h.dead || h.hp < 1) return; this.svT = 0; const { mode, chapter, score, kills, maxCombo, earned, ult, taken, perfects, runT, revived, rested } = this;
     this.save.run = { v: 1, mode, chapter, diff: this.diffId, hero: h.id, ...this.cp, cards: { ...this.cards }, hp: h.hp, score, kills, maxCombo, earned, ult, taken, perfects, runT, revived, rested }; this.persist();
@@ -60,7 +60,7 @@ export class Game {
   }
   nextWave() {
     this.wave++; this.snap(this.wave, false); const last = this.mode === 'endless' ? this.wave % 5 === 0 : this.wave > this.C.waves.length;
-    if (this.mode === 'endless') { this.threat = this.wave * 0.55 + Math.max(0, this.wave - 12) * 0.4; if (this.wave % 5 === 1 && this.wave > 1) { const c = CHAPTERS[((this.wave - 1) / 5 | 0) % 5]; this.applyTheme(c); this.audio.play(c.song); this.ui.banner(c.name, `長夜 第 ${this.wave} 更`); } }
+    if (this.mode === 'endless') { this.threat = this.wave * 0.55 + Math.max(0, this.wave - 12) * 0.4; if (this.wave % 5 === 1 && this.wave > 1) { const c = CHAPTERS[((this.wave - 1) / 5 | 0) % 5]; this.applyTheme(c); this.audio.play(c.song); this.ui.banner(c.name, `長夜 第 ${this.wave} 更${this.wave === WARD_FROM ? '　菁英帶上護盾了' : ''}`); } }
     if (last) { this.phase = 'bossin'; this.phT = 0; const bi = this.mode === 'endless' ? ((this.wave / 5 | 0) - 1) % 5 : this.chapter - 1; this.bossDef = CHAPTERS[bi]; this.audio.play(bi === 4 ? 'final' : 'boss', 0.2); this.audio.sfx('bossin'); this.ui.bossIntro(this.bossDef.bossName, this.bossDef.bossSub); this.shake(9); if (this.mode === 'story' && this.diffId !== 'hard' && !this.rested && this.hero.hp < this.hero.maxHp) { this.rested = true; this.heal(1); } return; } // one breather before the boss, and only one however often the run is reopened
     this.phase = 'wave'; this.buildWave(); this.audio.sfx('wave'); this.ui.wave(this.mode === 'endless' ? `第 ${this.wave} 更` : `${this.wave} / ${this.C.waves.length}`);
   }
@@ -81,10 +81,24 @@ export class Game {
   }
   spawn(type, x, y, o = {}) {
     const b = this.b, h = this.hero; if (x === undefined) for (let i = 0; i < 12; i++) { x = rand(b.l + 14, b.r - 14); y = rand(b.t + 14, b.b - 14); if (hyp(x - h.x, y - h.y) > 150) break; }
-    const e = makeEnemy(this, type, x, y, o); if (o.elite) { e.elite = o.elite; if (o.elite === 'swift') e.haste = 1.4; } else if (!o.plain && this.mode !== 'demo' && this.mode !== 'tut') { const p = (this.D.elite || 0) + (this.mode === 'endless' ? Math.min(0.5, this.wave * 0.014) : 0.03 * (this.chapter - 1)); if (Math.random() < p) { e.elite = pick(['gold', 'swift', 'ply']); if (e.elite === 'ply') e.hp = e.maxHp = e.hp + 1 + (this.wave > 24 ? 1 : 0); if (e.elite === 'swift') e.haste = 1.4; } } this.enemies.push(e); this.meet(type); this.audio.sfx('spawn'); this.puff(x, y, 4, 0xcfc4e8, 0.4); return e;
+    const e = makeEnemy(this, type, x, y, o); if (o.elite) { e.elite = o.elite; if (o.elite === 'swift') e.haste = 1.4; } else if (!o.plain && this.mode !== 'demo' && this.mode !== 'tut') { const p = (this.D.elite || 0) + (this.mode === 'endless' ? Math.min(0.5, this.wave * 0.014) : 0.03 * (this.chapter - 1)); if (Math.random() < p) { e.elite = pick(['gold', 'swift', 'ply']); if (e.elite === 'ply') e.hp = e.maxHp = e.hp + 1 + (this.wave > 24 ? 1 : 0); if (e.elite === 'swift') e.haste = 1.4; if (this.mode === 'endless' && this.wave >= WARD_FROM && Math.random() < Math.min(0.8, 0.35 + (this.wave - WARD_FROM) * 0.03)) e.ward = 1; } } this.enemies.push(e); this.meet(type); this.audio.sfx('spawn'); this.puff(x, y, 4, 0xcfc4e8, 0.4); return e;
   }
   meet(id, key = id) { if (this.demo || this.auto || this.mode === 'tut' || this.save.seen[key] || !TIPS[id]) return; this.save.seen[key] = 1; this.persist(); this.ui.tip(id, ...TIPS[id]); }
-  offer(first) { if (this.state !== 'play' || this.hero.dead) return; const pool = CARDS.filter((c) => (this.c(c.id) < c.max) && (c.id !== 'mend' || this.hero.hp < this.hero.maxHp)); const out = []; while (out.length < 3 && pool.length) out.push(pool.splice(Math.random() * pool.length | 0, 1)[0]); if (!out.length) return; this.state = 'pick'; this.cancelInput(); this.audio.muffle(true); this.ui.pick(out, this.cards, (c) => { this.cards[c.id] = this.c(c.id) + 1; if (c.id === 'mend') this.heal(2); this.audio.muffle(false); this.audio.sfx('buy'); this.state = 'play'; this.hero.inv = Math.max(this.hero.inv, 0.6); if (first) this.phT = 0; if (this.cp) this.snap(this.cp.wave, false); }); }
+  /** folds that can still be picked */
+  get pool() { return CARDS.filter((c) => this.c(c.id) < c.max && (c.id !== 'mend' || this.hero.hp < this.hero.maxHp)); }
+  /** three folds at random; the ones in `old` only come back when there is nothing else left */
+  deal(old = []) { const out = []; for (const l of [this.pool.filter((c) => !old.includes(c)), this.pool.filter((c) => old.includes(c))]) while (out.length < 3 && l.length) out.push(l.splice(Math.random() * l.length | 0, 1)[0]); return out; }
+  /** The three folds are written into the saved run, so reopening the page shows the same ones.
+      Swapping them costs lights, a little more each time within one pick: this run's lights first, then the savings. */
+  offer(first) {
+    if (this.state !== 'play' || this.hero.dead) return; const cp = this.cp || {}, pool = this.pool; let out = (cp.deal || []).map((id) => pool.find((c) => c.id === id)).filter(Boolean); if (!out.length) out = this.deal(); if (!out.length) return;
+    this.state = 'pick'; this.cancelInput(); this.audio.muffle(true);
+    const take = (c) => { this.cards[c.id] = this.c(c.id) + 1; if (c.id === 'mend') this.heal(2); this.audio.muffle(false); this.audio.sfx('buy'); this.state = 'play'; this.hero.inv = Math.max(this.hero.inv, 0.6); if (first) this.phT = 0; if (this.cp) this.snap(this.cp.wave, false); };
+    const show = () => {
+      cp.deal = out.map((c) => c.id); this.saveRun(); const s = this.save, cost = SWAP_COST * (1 + (cp.swaps || 0)), run = Math.floor(this.earned), have = run + Math.floor(s.lights);
+      this.ui.pick(out, this.cards, take, pool.length > 3 && { cost, have, go: () => { if (have < cost) return false; const a = Math.min(run, cost); this.earned -= a; s.lights -= cost - a; cp.swaps = (cp.swaps || 0) + 1; out = this.deal(out); this.audio.sfx('buy'); show(); return true; } });
+    }; show();
+  }
   finish(win, early) {
     if (this.state === 'end') return; this.state = 'end'; this.cp = null; this.save.run = null; const s = this.save; s.runs++; s.kills += this.kills; let stars = 0; let bonus = 0;
     if (this.mode === 'story') { if (win) { stars = 1 + (this.taken <= 2 ? 1 : 0) + (this.taken === 0 || this.maxCombo >= 40 ? 1 : 0); const k = `${this.chapter}-${this.diffId}`; const first = !s.stars[k]; bonus = Math.round((60 + this.chapter * 40) * this.D.light * (first ? 1.5 : 0.5)); s.stars[k] = Math.max(s.stars[k] || 0, stars); s.chapter = Math.max(s.chapter, Math.min(5, this.chapter + 1)); if (this.chapter === 5) s.cleared = true; s.best[k] = Math.max(s.best[k] || 0, this.score); } }
@@ -137,7 +151,7 @@ export class Game {
 
   /* ---------- cutting ---------- */
   cut(e, dx, dy, ctx) {
-    if (e.dead || e.air || e.sp < 0.4) return; const h = this.hero, def = DEFS[e.type]; let dmg = ctx.dmg || 1; const dir = atan2(dy, dx); if (ctx.focus && this.c('calm')) dmg += this.c('calm');
+    if (e.dead || e.air || e.sp < 0.4) return; const h = this.hero, def = DEFS[e.type]; let dmg = ctx.dmg || 1; const dir = atan2(dy, dx); if (ctx.focus) dmg += 1 + this.c('calm'); // a 凝神 cut always bites deeper
     // one 見切 per attack: the same wind-up can only be read once, so a creature held still by 凍墨 cannot be farmed
     const perfect = !ctx.echo && !ctx.ult && e.pf !== e.atk && ((e.st === 'wind' && e.wl < (h.id === 'owl' ? 0.55 : 0.3)) || e.st === 'leap' || e.st === 'charge'); let crit = false;
     if (e.line !== null && e.line !== undefined && !ctx.ult) { const tol = 0.52 + 0.2 * this.c('crease'); if (lineDiff(dir, e.line) < tol) { crit = true; dmg += 2 + 2 * this.c('crease'); } else if (e.armor && !ctx.echo) { return this.block(e, dx, dy); } else if (e.armor) return; }
@@ -323,7 +337,7 @@ export class Game {
   /* ---------- tutorial ---------- */
   tutNext() {
     const n = ++this.tutN, u = this.ui, b = this, cx = this.W / 2, H = this.H; this.tutDone = false; this.tutT = 0; const S = (t, x, y, o = {}) => { const e = this.spawn(t, x, y, { plain: true, ...o }); return e; };
-    const steps = [() => u.tut('點一下，就斬向那裡', '移動和攻擊都用點的，試三次', 'tap'), () => { u.tut('點在妖怪身上', '裁開這兩隻紙蛙', 'tap'); S('frog', cx - 75, H * 0.42, { calm: 1 }); S('frog', cx + 75, H * 0.42, { calm: 1 }); }, () => { u.tut('滑動＝凝神：時間變慢，瞄準後放開', '一刀串起三隻，就是「連裁」', 'swipe'); b.hero.focusG = 1; for (let i = -1; i < 2; i++) S('moth', cx + i * 62, H * 0.34 + i * 26, { calm: 1 }); }, () => { u.tut('妖怪亮起白圈的瞬間出刀＝「見切」', '傷害更高、蓄力更快', 'time'); S('frog', cx, H * 0.36); }, () => { u.tut('紙箱很硬，只能沿著虛線裁', '從剪刀記號那一側，順著線劃過去', 'line'); S('box', cx, H * 0.4, { calm: 1, line: Math.PI / 2 }); }, () => { u.tut('燕返已滿！按右下角的剪刀', '時間靜止，畫一條路徑，一口氣全部裁開', 'ult'); b.ult = 100; for (let i = 0; i < 7; i++) S(i % 2 ? 'frog' : 'lantern', cx + cos(i * TAU / 7) * 130, H * 0.42 + sin(i * TAU / 7) * 150, { calm: 1 }); }, () => { u.tut(null); this.phase = 'done'; this.save.tut = true; this.persist(); u.banner('夜，才正要開始', ''); this.timers.push({ t: 1.8, f: () => this.ui.tutEnd() }); }];
+    const steps = [() => u.tut('點一下，就斬向那裡', '移動和攻擊都用點的，試三次', 'tap'), () => { u.tut('點在妖怪身上', '裁開這兩隻紙蛙', 'tap'); S('frog', cx - 75, H * 0.42, { calm: 1 }); S('frog', cx + 75, H * 0.42, { calm: 1 }); }, () => { u.tut('滑動＝凝神：時間變慢，傷害 +1', '瞄準後放開。點一下裁不斷的厚紙，這樣一刀就斷', 'swipe'); b.hero.focusG = 1; for (let i = -1; i < 2; i++) { const e = S('moth', cx + i * 62, H * 0.34 + i * 26, { calm: 1, elite: 'ply' }); e.hp = e.maxHp = 2; } }, () => { u.tut('妖怪亮起白圈的瞬間出刀＝「見切」', '傷害更高、蓄力更快', 'time'); S('frog', cx, H * 0.36); }, () => { u.tut('紙箱很硬，只能沿著虛線裁', '從剪刀記號那一側，順著線劃過去', 'line'); S('box', cx, H * 0.4, { calm: 1, line: Math.PI / 2 }); }, () => { u.tut('燕返已滿！按右下角的剪刀', '時間靜止，畫一條路徑，一口氣全部裁開', 'ult'); b.ult = 100; for (let i = 0; i < 7; i++) S(i % 2 ? 'frog' : 'lantern', cx + cos(i * TAU / 7) * 130, H * 0.42 + sin(i * TAU / 7) * 150, { calm: 1 }); }, () => { u.tut(null); this.phase = 'done'; this.save.tut = true; this.persist(); u.banner('夜，才正要開始', ''); this.timers.push({ t: 1.8, f: () => this.ui.tutEnd() }); }];
     steps[n] && steps[n]();
   }
   tutOk(d = 0.7) { if (this.tutDone) return; this.tutDone = true; this.audio.sfx('buy'); this.timers.push({ t: d, f: () => this.tutNext() }); }

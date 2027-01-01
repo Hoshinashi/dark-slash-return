@@ -6,6 +6,7 @@ import { audio } from './audio.js';
 import { save, persist } from './save.js';
 import { CHAPTERS } from './data.js';
 
+const NEWS = 1; // raise this, and rewrite ui.news, to announce something once
 const cv = document.getElementById('c'), q = new URLSearchParams(location.search), local = ['localhost', '127.0.0.1'].includes(location.hostname);
 function boot() {
   let gfx; try { gfx = new Gfx(cv); } catch (e) { document.getElementById('ui').innerHTML = '<div class="err"><h1>無法啟動畫面</h1><p>這個瀏覽器沒有開啟 WebGL 2。請更新瀏覽器，或改用最新版 Chrome / Safari。</p></div>'; console.error(e); return; }
@@ -25,7 +26,9 @@ function boot() {
   window.addEventListener('keydown', (e) => { if (e.repeat) return; if (e.code === 'Space') { e.preventDefault(); ui.on.ult(); } if (e.code === 'Escape' || e.code === 'KeyP') (g.state === 'pause' ? ui.on.resume() : pause()); });
   // auto quality: average 80 frames without the 10 worst, so a one-off hitch (loading, a call) never costs sharpness
   let last = 0, ts = [], tried = 0; const frame = (t) => { requestAnimationFrame(frame); if (g.manual) return; const dt = last ? (t - last) / 1000 : 0.016; last = t; g.update(dt); if (g.mode !== 'demo') ui.sync(g); g.render(); if (gfx.auto && dt < 0.2) { if (ts.push(dt) >= 80) { const f = ts.sort((a, b) => a - b).slice(0, 70).reduce((a, b) => a + b) / 70; if (tried && f > tried * 0.93) { gfx.quality = Math.min(1, gfx.quality + 0.15); gfx.auto = false; size(); } else if (f > 0.0215 && gfx.quality > 0.6) { tried = f; gfx.quality -= 0.15; size(); } else tried = 0; ts = []; } } };
-  ui.title(); if (save.run) { if (CHAPTERS[save.run.chapter - 1] || save.run.mode === 'endless') ui.on.resumeRun(); else { save.run = null; persist(); } } requestAnimationFrame(frame); document.body.classList.add('ok');
+  const pickUp = () => { if (save.run) { if (CHAPTERS[save.run.chapter - 1] || save.run.mode === 'endless') ui.on.resumeRun(); else { save.run = null; persist(); } } };
+  // players from before the new controls are told once; newcomers learn them in the tutorial
+  const told = () => { save.news = NEWS; persist(); }; ui.title(); if (save.news < NEWS && save.tut) ui.news({ ok: () => { told(); ui.title(); pickUp(); }, tut: () => { told(); ui.on.tut(); } }); else { if (save.news < NEWS) told(); pickUp(); } requestAnimationFrame(frame); document.body.classList.add('ok');
   if (local) { window.__g = g; window.__ui = ui; window.__a = audio; window.__inp = inp; if (q.has('bot')) g.auto = true; }
   else if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
