@@ -111,11 +111,12 @@ export const ART = {
     for (const s of [-1, 1]) { p.ngon(0xfff3d0, 0, 14, 13 * s, 6.5, 6); p.ngon(0xc7362f, 0, 16, 13 * s, 3.4, 5); }
   },
   koi(p, o) {
-    const W = o.alt ? 0x262238 : 0xf7f0e2, M = o.alt ? 0xf3ead8 : 0xd9402e, sw = (i) => sin(o.t * 6 - i * 0.9) * (3 + i * 3.4);
+    // alt 1 = the dark one; alt 2 = both fused, half light and half dark
+    const W = o.alt === 1 ? 0x262238 : 0xf7f0e2, W2 = o.alt ? 0x262238 : W, M = o.alt === 2 ? 0xffc94d : o.alt ? 0xf3ead8 : 0xd9402e, sw = (i) => sin(o.t * 6 - i * 0.9) * (3 + i * 3.4);
     const pt = [[46, 0], [26, 17], [2, 22], [-22, 16], [-44, 7]], q = [0, 0.3, 1, 2, 3].map(sw);
     p.tri(M, 0.2, -42, q[4], -78, q[4] - 24 + q[3], -60, q[4]); p.tri(W, -0.2, -42, q[4], -60, q[4], -78, q[4] + 24 + q[3]);
     for (const s of [-1, 1]) { p.tri(M, 0.15 * -s, 22, 14 * s, 2, 44 * s + q[1], -4, 18 * s); p.tri(W, 0, -14, 14 * s, -30, 30 * s + q[2], -32, 12 * s + q[2]); }
-    for (let i = 0; i < 4; i++) { const [x0, h0] = pt[i], [x1, h1] = pt[i + 1]; p.quad(W, 0.2 - i * 0.05, x0, q[i], x0, q[i] - h0, x1, q[i + 1] - h1, x1, q[i + 1]); p.quad(W, -0.1 - i * 0.03, x0, q[i], x1, q[i + 1], x1, q[i + 1] + h1, x0, q[i] + h0); }
+    for (let i = 0; i < 4; i++) { const [x0, h0] = pt[i], [x1, h1] = pt[i + 1]; p.quad(W, 0.2 - i * 0.05, x0, q[i], x0, q[i] - h0, x1, q[i + 1] - h1, x1, q[i + 1]); p.quad(W2, -0.1 - i * 0.03, x0, q[i], x1, q[i + 1], x1, q[i + 1] + h1, x0, q[i] + h0); }
     p.tri(M, 0.1, 30, -12, 10, -18, 14, 2); p.tri(M, 0, -4, 16 + q[2], -26, 8 + q[2], -10, -6 + q[2]); p.tri(M, 0.1, 6, 5, 18, 12, -2, 12); for (const s of [-1, 1]) p.ngon(o.alt ? 0xffcf5a : 0x1c1830, 0, 32, 10 * s, 3.2, 6);
   },
   kiteking(p, o) {

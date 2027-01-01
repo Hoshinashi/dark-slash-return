@@ -24,7 +24,7 @@ export const CARDS = [
   { id: 'gale', name: '風刃', desc: '斬擊向前方送出一道風刃', max: 2, more: '風刃更大、更遠', ico: 'gale' },
   { id: 'shield', name: '護身符', desc: '每 16 秒生成一層護紙，抵一次傷', max: 2, more: '生成縮短為 10 秒', ico: 'shield' },
   { id: 'crease', name: '裁線眼', desc: '虛線判定放寬，沿線傷害 +2', max: 2, more: '再放寬、再 +2', ico: 'crease' },
-  { id: 'frost', name: '凍墨', desc: '見切時，全場定身 1.1 秒', max: 2, more: '定身延長', ico: 'frost' },
+  { id: 'frost', name: '凍墨', desc: '見切時，全場定身 1.1 秒。同一次出招只觸發一次', max: 2, more: '定身延長', ico: 'frost' },
   { id: 'quick', name: '疾羽', desc: '落空後的硬直 −40%', max: 2, more: '再 −40%', ico: 'quick' },
   { id: 'return', name: '燕返', desc: '燕返蓄力 +35%', max: 3, more: '再 +35%', ico: 'ult' },
   { id: 'calm', name: '凝神', desc: '凝神更久，且凝神斬傷害 +1', max: 2, more: '再延長、再 +1', ico: 'focus' },
@@ -32,6 +32,12 @@ export const CARDS = [
   { id: 'revenge', name: '逆羽', desc: '受傷時震開四周並清除彈幕', max: 1, ico: 'burst' },
   { id: 'mend', name: '補紙', desc: '立即補回 2 顆紙心', max: 9, more: '立即補回 2 顆紙心', ico: 'heart' },
 ];
+const size = (n) => ['小', '中', '大'][n - 1];
+/** what a card does right now, at level n (pause screen) */
+export const CARD_NOW = {
+  echo: (n) => `殘影再裁一次，傷害 ${n}`, whirl: (n) => `終點迴旋，範圍${size(n)}`, ember: (n) => `裁妖後延燒，範圍${size(n)}`, long: (n) => `斬擊距離 +${20 * n}%`, wide: (n) => `刀路寬度 +${35 * n}%`, star: (n) => `${5 + 25 * n}% 射出追蹤紙鏢`, gale: (n) => `斬後送出風刃，${n > 1 ? '大' : '小'}`, shield: (n) => `每 ${n > 1 ? 10 : 16} 秒一層護紙`,
+  crease: (n) => `沿虛線傷害 +${2 * n}`, frost: (n) => `見切後定身 ${(0.6 + 0.5 * n).toFixed(1)} 秒`, quick: (n) => `落空硬直 −${Math.round((1 - 0.6 ** n) * 100)}%`, return: (n) => `燕返蓄力 +${35 * n}%`, calm: (n) => `凝神更久，傷害 +${n}`, greed: (n) => `燈火 +${40 * n}%`, revenge: () => '受傷時震開並清彈幕',
+};
 // wave = [ [type,count,interval,delay], ... ]
 export const CHAPTERS = [
   { id: 1, theme: 'alley', song: 'alley', name: '燈籠巷', sub: '巷子的燈，一盞一盞被摺進夜裡', boss: 'toad', bossName: '千摺蟾', bossSub: '吞燈的老妖',
@@ -56,5 +62,5 @@ export const ENDLESS = [['frog', 1, 1, 5], ['moth', 1, 0.6, 4], ['lantern', 2, 1
 export const TIPS = {
   frog: ['紙蛙', '起跳前會蹲下。趁白圈亮起時出刀'], moth: ['紙蛾', '成群而來，一刀串起最划算'], lantern: ['燈籠妖', '會吐火。火球也裁得開'], pouch: ['墨囊', '裁開後會爆，可以拿來炸其他妖怪'],
   spinner: ['風車妖', '沿紅線直衝，撞牆會反彈'], box: ['紙箱兵', '順著虛線的方向，才裁得開'], brolly: ['傘妖', '傘面擋刀。繞到背後，或等它收傘'], kite: ['雙生鳶', '從兩隻中間穿過去，裁斷那條線'], shade: ['影燕', '和你一樣快。見切能重創它'],
-  toad: ['千摺蟾', '舌頭伸出來時，橫切斬斷它'], dragon: ['百節竹龍', '先裁身節，龍首才會露出破綻'], koi: ['陰陽雙鯉', '有光圈的裁不動，盯住另一尾'], kiteking: ['赤鳶王', '裁斷風箏線，把牠拉下來'], folder: ['夜匠', '先裁雙手，再裁面具'],
+  toad: ['千摺蟾', '別一直猛砍，牠會鼓氣反擊。舌頭伸出來時橫切斬斷'], dragon: ['百節竹龍', '渾身帶刺，別停在牠身邊。斷節後，龍首只怕見切'], koi: ['陰陽雙鯉', '滑動凝神，才看得見命鱗。只有裁中命鱗才有效'], kiteking: ['赤鳶王', '裁斷風箏線拉牠下來。紙槍迎面斬，可以打回去'], folder: ['夜匠', '先裁雙手，再裁面具。他會用上前面所有魔王的本事'],
 };

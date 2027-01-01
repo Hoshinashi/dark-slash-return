@@ -2,7 +2,7 @@
 import { TAU, clamp, rand, pick, hyp, turn, damp, angDiff, segDist, lerp } from './util.js';
 const { sin, cos, atan2, PI } = Math;
 
-export function wind(e, g, dur) { e.st = 'wind'; e.tw = 0; e.wd = dur * g.windMul; e.wl = e.wd; e.wind = 0; }
+export function wind(e, g, dur) { e.atk++; e.st = 'wind'; e.tw = 0; e.wd = dur * g.windMul; e.wl = e.wd; e.wind = 0; }
 export function zoneOf(e, g, o) { e.zone = g.zone({ dur: e.wd / (e.haste || 1), hurt: false, ...o }); return e.zone; }
 export function leapTo(e, x, y, dur, high) { e.lp = { x0: e.x, y0: e.y, x1: x, y1: y, t: 0, dur, high }; }
 export function leapStep(e, dt) { const l = e.lp; l.t += dt; const k = clamp(l.t / l.dur, 0, 1); e.x = lerp(l.x0, l.x1, k); e.y = lerp(l.y0, l.y1, k); e.z = sin(k * PI) * l.high; e.leg = sin(k * PI); if (k >= 1) { e.z = 0; e.leg = 0; return true; } return false; }
@@ -59,7 +59,7 @@ export const DEFS = {
   kiteking: { r: 50, hp: 36, boss: 1, score: 0, cols: [0xd64532, 0xf5b94e, 0x2f4b8f] }, hand: { r: 34, hp: 12, boss: 1, score: 0, cols: [0xe9dcc6, 0xb59a86, 0x4a2f6b] }, mask: { r: 46, hp: 40, boss: 1, score: 0, cols: [0xf3ead8, 0x6a478f, 0xc7362f] },
 };
 export function makeEnemy(g, type, x, y, o = {}) {
-  const d = DEFS[type]; const e = { type, def: d, x, y, r: d.r, hp: d.hp, maxHp: d.hp, rot: rand(TAU), t: rand(3), sp: 0, st: 'idle', cd: rand(0.4, 1.4), tw: 0, wd: 1, wl: 9, wind: 0, flash: 0, recoil: 0, z: 0, kx: 0, ky: 0, cols: d.cols, ph: rand(TAU), sd: Math.random() < 0.5 ? -1 : 1, sd0: 1, line: null, armor: d.armor, boss: d.boss, calm: o.calm, dead: false };
+  const d = DEFS[type]; const e = { type, def: d, x, y, r: d.r, hp: d.hp, maxHp: d.hp, rot: rand(TAU), t: rand(3), sp: 0, st: 'idle', cd: rand(0.4, 1.4), tw: 0, wd: 1, wl: 9, wind: 0, flash: 0, recoil: 0, z: 0, kx: 0, ky: 0, cols: d.cols, ph: rand(TAU), sd: Math.random() < 0.5 ? -1 : 1, sd0: 1, line: null, armor: d.armor, boss: d.boss, calm: o.calm, dead: false, atk: 0, pf: -1, ward: o.ward || 0 };
   if (o.line !== undefined) e.line = o.line; d.init && d.init(e, g, o); if (type === 'kite') { e.link = () => (e.lead && e.mate && !e.mate.dead && !e.dead && e.sp >= 1 ? { id: 'k' + e.ph, ax: e.x, ay: e.y - 8, bx: e.mate.x, by: e.mate.y - 8, hot: e.lk, cut: (px, py, dx, dy) => { const m = e.mate; for (const q of [e, m]) { q.st = 'stun'; q.cd = 1.2; q.hp -= 1; q.flash = 1; if (q.hp <= 0) g.kill(q, dx, dy, { crit: true }); } e.lead = false; e.mate = null; m.mate = null; } } : null); }
   return e;
 }

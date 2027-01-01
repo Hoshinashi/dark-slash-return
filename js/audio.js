@@ -76,6 +76,8 @@ class AudioEngine {
       case 'crit': this.nz('highpass', 2400, 9000, 0.5, t, 0.24, 0.55, F, 0.001, 0.3); this.osc('sine', 150, 38, t, 0.4, 0.85, F, { curve: 0.5 }); [0, 4, 7].forEach((k, i) => this.buf(this.pluck(this.note(9 + k, 1), 0.95), t + i * 0.035, 0.36, F, 1, 0.5)); break;
       case 'perfect': this.osc('sine', 1975, 1975, t, 0.85, 0.16, F, { rev: 0.7 }); this.osc('sine', 2960, 2960, t, 0.6, 0.09, F, { rev: 0.7 }); this.osc('sine', 5210, 5180, t, 0.3, 0.05, F, { rev: 0.5 }); this.nz('highpass', 6000, 9000, 0.7, t, 0.09, 0.25, F); this.osc('sine', 130, 36, t, 0.42, 0.7, F); break;
       case 'block': this.osc('square', 880 * j, 610, t, 0.06, 0.16, F); this.osc('triangle', 1480, 1220, t, 0.2, 0.22, F, { rev: 0.3 }); this.nz('bandpass', 620, 260, 1, t, 0.13, 0.75, F); this.osc('sine', 120, 60, t, 0.14, 0.6, F); break;
+      case 'slip': this.nz('bandpass', 2400 * j, 5200, 2.4, t, 0.12, 0.5, F, 0.02); this.osc('sine', 1250 * j, 1900, t, 0.1, 0.1, F, { rev: 0.3 }); break;
+      case 'ward': this.osc('triangle', 330, 990, t, 0.3, 0.3, F, { rev: 0.5 }); this.osc('sine', 1480, 1470, t + 0.06, 0.5, 0.14, F, { rev: 0.6 }); this.nz('bandpass', 500, 2400, 1, t, 0.28, 0.5, F, 0.05); break;
       case 'hurt': this.nz('lowpass', 2600, 170, 0.7, t, 0.42, 0.9, F, 0.001); this.osc('sawtooth', 210, 48, t, 0.36, 0.38, F); this.osc('sine', 88, 30, t, 0.55, 0.95, F); this.dip(0.15, 1.1); break;
       case 'coin': this.osc('sine', mtof(this.note(10 + (p % 5), 1)), mtof(this.note(10 + (p % 5), 1)), t, 0.18, 0.17, F, { rev: 0.25 }); break;
       case 'warn': this.osc('triangle', 520, 760, t, 0.14, 0.24, F); break;
