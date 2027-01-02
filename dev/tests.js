@@ -190,6 +190,8 @@ const T = {
     check(got.ch === 3 && got.wave === 4 && got.hp === 2 && got.earned === 37 && got.cards === '{"echo":1,"long":2}', `接續的內容不對：${JSON.stringify(got)}`);
     ui.on.pause(); check(W.document.querySelectorAll('.fold').length === 2, '暫停畫面應該列出兩張摺法'); click('[data-a=quit]'); check(text('#scr').includes('接續上次') && stored().run, '回首頁後應該保留進度');
     click('[data-a=resumeRun]'); click('[data-k=go]'); ui.on.pause(); const bank = g.save.lights, pay = g.payout; click('[data-a=settle]'); check(g.state === 'pause', '提早結算應該要按兩次'); click('[data-a=settle]'); check(g.save.lights === bank + pay && !stored().run, '提早結算的燈火不對，或進度沒有清掉');
+    check(text('.res .pb.big') === '回到主畫面' && !W.document.querySelector('.res [data-a=retry]'), `提早結算後，紅色按鈕應該是回到主畫面：${text('.res .pb.big')}`); click('.res .pb.big'); check(text('#scr').includes('啟程') && !text('#scr').includes('接續上次') && g.mode === 'demo', '沒有回到主畫面');
+    ui.on.play('story', 1); g.finish(false); check(text('.res .pb.big') === '再來一次', '倒下時，紅色按鈕應該維持再來一次'); ui.on.play('story', 1); g.phase = 'won'; g.settle(); check(text('.res .pb.big') === '下一章', '打贏魔王後才提早結算，應該算過關'); ui.on.play('story', 5); g.phase = 'won'; g.settle(); check(text('.res h1') === '天亮了' && text('.res .pb.big') === '回到主畫面', '打贏最後一章後提早結算，應該算過關，並能回到主畫面');
     ui.on.play('story', 5); g.hero.hp = 1; Object.assign(g, { wave: 5, phase: 'gap', phT: 1 }); step(0.1); check(g.hero.hp === 2, '魔王前應該補 1 顆心'); await open(); click('[data-k=go]'); g.hero.inv = 1e9; step(3); check(g.hero.hp === 2 && g.wave === 6, '重開後應該還是 2 顆心：不再補一次，也不會少掉補的那顆');
     // 同一波重開再打，不能重複賺
     await open(PLAYER); ui.on.play('story', 1); Object.assign(g, { wave: 4, phase: 'gap', phT: 1, earned: 20, score: 500, kills: 30, ult: 40 }); g.hero.hp = 2; step(0.1); const half = (i) => { g.hero.hp = [3, 1, 2][i]; Object.assign(g, { earned: g.earned + 9, score: g.score + 300, kills: g.kills + 15, ult: g.ult + 30 }); g.saveRun(); };
@@ -198,7 +200,7 @@ const T = {
     // 長夜不管怎麼離開，紀錄和每更 4 燈火都要留下
     for (const how of ['提早結算', '重來', '放下這局', '倒下']) {
       await open(PLAYER); ui.on.play('endless', 0); Object.assign(g, { wave: 30, phase: 'gap', phT: 1, earned: 50, score: 9999 }); g.hero.inv = 1e9; step(0.1); check(g.wave === 31, '沒有進到第 31 更'); let bank = 100 + 50 + 31 * 4;
-      if (how === '放下這局') { await open(); click('[data-k=back]'); click('[data-a=endless]'); check(text('[data-k=fresh]').includes(`${bank - 100} 燈火`), '按鈕上的燈火不對'); click('[data-k=fresh]'); }
+      if (how === '放下這局') { await open(); click('[data-k=back]'); click('[data-a=endless]'); check(text('[data-k=fresh]').includes(`${bank - 100} 燈火`), '按鈕上的燈火不對'); const run = JSON.stringify(stored().run), kept = () => JSON.stringify(stored().run) === run && g.save.lights === 100; click('[data-k=fresh]'); check(kept() && text('[data-k=fresh]').includes('確定放下'), '放下這局應該要再確認一次'); click('[data-k=fresh]'); check(kept(), '連點兩下不該直接放下這局'); click('[data-k=back]'); click('[data-a=endless]'); check(kept() && text('[data-k=fresh]').includes('放下這局'), '離開後，確認狀態應該取消'); click('[data-k=fresh]'); await sleep(450); click('[data-k=fresh]'); }
       else if (how === '倒下') g.finish(false); else { ui.on.pause(); click(how === '重來' ? '[data-a=retry]' : '[data-a=settle]'); if (how === '提早結算') click('[data-a=settle]'); }
       const s = stored(); check(s.endless.wave === 31 && s.endless.score === 9999 && s.lights === bank, `長夜「${how}」後，紀錄 ${s.endless.wave} 更、${s.endless.score} 分、存款 ${s.lights}，應為 31、9999、${bank}`);
     }

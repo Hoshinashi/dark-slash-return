@@ -47,7 +47,7 @@ export class Game {
   keepBest(r) { if (r.mode !== 'endless') return; const e = this.save.endless; e.score = Math.max(e.score, r.score || 0); e.wave = Math.max(e.wave, this.reachOf(r)); }
   /** put a run down without a result screen. r: this run or the saved one */
   bank(r = this) { this.save.lights += this.payOf(r); this.keepBest(r); this.earned = 0; this.cp = null; this.save.run = null; this.persist(); }
-  settle() { if (this.phase === 'won' && this.mode === 'story') this.finish(true); else this.finish(false, true); }
+  settle() { this.finish(this.phase === 'won' && this.mode === 'story', true); }
   pickAt(w) { return this.mode === 'endless' ? w % 2 === 0 || w % 5 === 0 : w === 1 || w === 3 || w === 5; }
   applyTheme(c) { this.C = c; this.setTheme(c.theme); this.debris = this.debris.filter((d) => !d.rest); }
   startDemo() { this.wipe(); this.D = DIFFS.norm; this.cards = {}; this.newHero(this.save.hero); Object.assign(this, { mode: 'demo', demo: true, state: 'title', phase: 'demo', score: 0, combo: 0, comboT: 0, maxCombo: 0, kills: 0, earned: 0, ult: 0, wave: 0, threat: 0, tok: 0, taken: 0, perfects: 0, runT: 0 }); this.C = CHAPTERS[0]; this.setTheme('alley'); this.demoT = 0.6; }
