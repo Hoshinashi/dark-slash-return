@@ -1,0 +1,19 @@
+# 這裡列出的檔案不會放到網站上，寫法和 .gitignore 相同。
+
+# 版本紀錄、設定檔，以及所有以 . 開頭的檔案
+.*
+.git
+.gitignore
+.assetsignore
+wrangler.jsonc
+node_modules
+
+# 測試和說明文件
+/dev
+*.md
+README.md
+CLAUDE.md
+
+# 遊戲沒有用到的圖示
+/icons/icon.svg
+/icons/icon-180.png

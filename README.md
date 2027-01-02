@@ -2,7 +2,7 @@
 
 > 一剪，把黑夜裁開。
 
-單指操作的原創摺紙動作遊戲，手機瀏覽器直接玩：**https://hoshinashi.github.io/dark-slash-return/**
+單指操作的原創摺紙動作遊戲，手機瀏覽器直接玩：**https://snipnight.hoshinashi26.workers.dev/**
 
 你是一隻尾巴像剪刀的紙燕。夜被人一摺一摺收了起來，燈也跟著不見了。沿著你手指劃出的那條線，把摺紙妖怪一刀裁成兩半。
 

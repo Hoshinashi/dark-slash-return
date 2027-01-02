@@ -1,0 +1,8 @@
+// 《裁夜》在 Cloudflare Workers 的上架設定。純靜態網站，沒有 Worker 程式，所以不需要 main。
+{
+  // 要和 Cloudflare 後台的 Worker 名稱完全相同，也是網址的第一段：https://snipnight.hoshinashi26.workers.dev/
+  "name": "snipnight",
+  "compatibility_date": "2026-12-15",
+  // 公開整個儲存庫，扣掉 .assetsignore 列出的檔案
+  "assets": { "directory": "./" }
+}
