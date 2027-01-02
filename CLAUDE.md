@@ -25,6 +25,8 @@
 3. 推送到 `main`。Cloudflare 會自動部署到正式網址，不需要建置指令，部署指令是預設的 `npx wrangler deploy`。GitHub Pages 也會同時更新。
 4. 打開正式網址確認。
 
+推送後正式網址沒有更新時，先看 Cloudflare 後台 snipnight 的 Settings > Builds。如果顯示 disconnected，到 GitHub 的 Settings > Applications > Cloudflare Workers and Pages，確認 Repository access 有勾選這個儲存庫。
+
 `wrangler.jsonc` 會公開整個儲存庫，扣掉 `.assetsignore` 列出的檔案。新增不該公開的檔案時，記得加進 `.assetsignore`。
 
 分享預覽（`index.html` 的 `og:url`、`og:image`）要用正式網址的完整網址。更換圖片時，把網址後面的 `?v=` 數字加一。
