@@ -1,7 +1,7 @@
 import { HEROES, SHOP, CHAPTERS, DIFFS, CARDS, CARD_NOW } from './data.js';
 import { save, persist, wipe } from './save.js';
 import { Pen, HERO_ART, ART, THEMES } from './art.js';
-import { MONS, met, animate } from './book.js';
+import { ELITES, MONS, met, animate } from './book.js';
 import { css, mix, clamp } from './util.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -39,7 +39,7 @@ export class UI {
   book() {
     const n = (v) => (v | 0).toLocaleString(), seen = MONS.filter((m) => met(save, m)), all = Object.values(save.book).reduce((a, b) => a + b, 0);
     const card = (m) => { const ok = seen.includes(m), c = save.book[m.id]; return `<div class="mon ${ok ? '' : 'no'}"><canvas data-m="${m.id}" data-lit="${ok ? 1 : 0}" aria-hidden="true"></canvas><div class="tx"><b>${ok ? m.name : '？？？'}</b>${ok ? `<small class="bs">${m.boss ? `打倒 ${n(c)} 次` : `裁開 ${n(c)} 隻`}</small>${m.sub ? `<small class="sb">${m.sub}</small>` : ''}<small>${m.tip.replace(/[^，。]+[，。]?/g, '<i>$&</i>')}</small>` : '<small>還沒遇過</small>'}</div></div>`; };
-    this.show(this.head('妖怪圖鑑') + `<p class="note">見過 ${seen.length} / ${MONS.length} 種${save.kills > all ? '　數量從圖鑑加入後起算' : ''}</p><div class="scroll"><div class="mons">${MONS.filter((m) => !m.boss).map(card).join('')}</div><h2 class="mh">魔王</h2><div class="mons big">${MONS.filter((m) => m.boss).map(card).join('')}</div></div>`, 'panel'); animate(this.scr);
+    this.show(this.head('妖怪圖鑑') + `<p class="note">見過 ${seen.length} / ${MONS.length} 種${save.kills > all ? '　數量從圖鑑加入後起算' : ''}</p><div class="scroll"><h2 class="mh">菁英</h2><p class="eln">身上有粗輪廓或光圈的，打倒後分數加倍</p><div class="els">${ELITES.map((e) => `<div class="el"><canvas data-m="frog" data-el="${e.id}" data-lit="${met(save, { id: 'frog' }) ? 1 : 0}" aria-hidden="true"></canvas><div><b>${e.name}</b><small>${e.desc}</small></div></div>`).join('')}</div><h2 class="mh">妖怪</h2><div class="mons">${MONS.filter((m) => !m.boss).map(card).join('')}</div><h2 class="mh">魔王</h2><div class="mons big">${MONS.filter((m) => m.boss).map(card).join('')}</div></div>`, 'panel'); animate(this.scr);
   }
   settings(p) { const s = save.set, t = (k, n) => `<div class="set"><span>${n}</span><button class="tg ${s[k] ? 'on' : ''}" data-a="tog" data-v="${k}" aria-pressed="${s[k]}"><i></i></button></div>`; this.show(this.head('設定', p ? 'pauseback' : 'title') + `<div class="scroll list"><div class="set"><span>音樂</span><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-r="music" aria-label="音樂音量"></div><div class="set"><span>音效</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-r="sfx" aria-label="音效音量"></div>${t('vib', '震動（Android）')}${t('shake', '畫面震動')}${t('left', '左手模式（燕返鈕在左）')}<div class="set"><span>畫質</span><div class="seg s">${[['auto', '自動'], ['high', '高'], ['low', '省電']].map(([k, n]) => `<button data-a="q" data-v="${k}" class="${s.quality === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>${p ? '' : `<button class="pb sm" data-a="tut">重看教學</button><button class="pb sm ghost" data-a="wipe">清除進度</button>`}</div>`, 'panel'); this.scr.querySelectorAll('[data-r]').forEach((r) => { r.oninput = () => { s[r.dataset.r] = +r.value; this.audio.init(); this.audio.setVol({ [r.dataset.r]: +r.value }); }; r.onchange = () => { persist(); this.audio.sfx('kill', 3); }; }); }
   /** folds picked so far, one small card each */

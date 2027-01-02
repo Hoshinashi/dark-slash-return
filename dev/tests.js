@@ -173,6 +173,12 @@ const T = {
     await open(PLAYER); ui.on.play('story', 1); g.hero.inv = 1e9; step(6, () => g.enemies.length > 2); l = look(); check(!l.frog.no && l.frog.text.includes(TIPS.frog[1]) && l.frog.text.includes('裁開 0 隻') && l.moth.no, `遇到紙蛙後，圖鑑不對：${l.frog.text}`); check(await moves(l.frog.cv), '遇過的妖怪應該會動');
     ui.hide(); ui.on.play('story', 1); if (D().querySelector('[data-k=go]')) click('[data-k=go]'); g.hero.inv = 1e9; step(6, () => g.enemies.length > 1); g.spawn('frog', 200, 200, { elite: 'gold' }); const fr = g.enemies.filter((e) => e.type === 'frog' && !e.dead); for (const e of fr) { g.kill(e, 1, 0); g.kill(e, 1, 0); } ui.on.pause(); check(stored().book.frog === fr.length, `裁開 ${fr.length} 隻紙蛙，存檔記了 ${stored().book.frog}`);
     await open(); click('[data-k=go]'); check(g.kills === 0 && g.save.book.frog === fr.length, '接續後，這一局的擊殺回到開頭，圖鑑的數量要留著');
+    // 菁英說明：四種都在、會動，新玩家不會先看到紙蛙長相，寫的數字和遊戲規則相同
+    const els = () => [...D().querySelectorAll('.el')], green = (cv) => { const d = px(cv); let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 250 && d[i + 1] > d[i] + 25 && d[i + 1] > d[i + 2] + 25) n++; return n; };
+    look(); check(els().map((e) => e.innerText.replace(/\s+/g, ' ').trim()).join() === '藍色輪廓 速度是 1.4 倍,紅色輪廓 多 1 到 2 點血,金色輪廓 多掉 6 個燈火,旋轉光圈 擋下第一刀', `菁英說明不對：${els().map((e) => e.innerText).join()}`); for (const e of els()) check(await moves(e.querySelector('canvas')), '菁英的示範應該會動'); check(els().every((e) => green(e.querySelector('canvas')) > 100), '遇過紙蛙後，示範應該是亮的');
+    await open({ ...PLAYER, seen: {} }); look(); await sleep(250); check(els().length === 4 && els().every((e) => !green(e.querySelector('canvas'))), '還沒遇過紙蛙，示範應該是黑影');
+    play('endless', 0); g.enemies.length = 0; const hps = (w) => { g.wave = w; const s = new Set(); for (let i = 0; i < 400; i++) { const e = g.spawn('frog', 200, 200); if (e.elite === 'ply') s.add(e.maxHp); } g.enemies.length = 0; return [...s].join(); }; check(hps(20) === '2' && hps(25) === '3', '紅色輪廓的血量和圖鑑寫的不同'); check(g.spawn('frog', 200, 200, { elite: 'swift' }).haste === 1.4, '藍色輪廓的速度和圖鑑寫的不同');
+    const drop = (o) => { const r = W.Math.random; W.Math.random = () => 0.99; g.lights.length = 0; g.kill(g.spawn('frog', 200, 200, { plain: 1, ...o }), 1, 0); W.Math.random = r; return g.lights.length; }, warded = g.spawn('frog', 200, 200, { elite: 'gold', ward: 1 }); check(drop({ elite: 'gold' }) - drop({}) === 6, '金色輪廓的燈火和圖鑑寫的不同'); check(warded.ward === 1, '護盾應該是擋一刀');
     // 五隻魔王：整隻打倒才算一次，零件不算
     for (let c = 1; c <= 5; c++) { await open({ ...PLAYER, chapter: 1, book: { moth: 1234 } }); toBoss(c); check(g.save.seen[boss[c - 1] + '2'] && !g.save.book[boss[c - 1]], '魔王登場時就該列入圖鑑，但還沒打倒'); g.hero.inv = 1e9; for (let i = 0; i < 9 && g.boss; i++) { for (const p of [...g.boss.parts]) if (g.boss && !p.dead) { const n = g.boss.parts.length; g.kill(p, 1, 0); if (g.boss && g.boss.parts.length > n) break; } step(2, () => !g.boss); } check(!g.boss, `第 ${c} 章魔王沒有倒下`); const b = g.save.book; check(b[boss[c - 1]] === 1 && Object.keys(b).every((k) => ids.includes(k)), `第 ${c} 章打倒魔王後，圖鑑記成 ${JSON.stringify(b)}`); g.finish(true); l = look(); check(l[boss[c - 1]].text.includes('打倒 1 次') && l.moth.text.includes('裁開 1,234 隻'), '畫面上的數量不對'); }
 
@@ -181,7 +187,7 @@ const T = {
     // 改版前的存檔：遇過的直接亮起來，通關過的魔王也算；清除進度後全部變回影子
     await open({ ...PLAYER, chapter: 3, kills: 900, seen: { frog: 1, toad: 1, lantern: 1 }, stars: { '1-norm': 3 } }); l = look(); check(dark(l) === ids.filter((k) => !['frog', 'lantern', 'toad', 'dragon'].includes(k)).join(), `舊存檔應該亮起紙蛙、燈籠妖、千摺蟾、百節竹龍：還暗著 ${dark(l)}`); check(text('.note').includes('見過 4 / 14 種') && text('.note').includes('加入後起算'), '舊玩家應該看到數量從何時起算');
     click('[data-a=title]'); click('[data-a=settings]'); click('[data-a=wipe]'); click('[data-a=wipe]'); check(dark(look()) === ids.join() && !text('.note').includes('起算'), '清除進度後，圖鑑應該變回全新');
-    return '14 種都有、影子會動不露名、數量含菁英和魔王、示範與教學不算、舊存檔相容';
+    return '14 種都有、影子會動不露名、菁英說明和規則相符、數量含菁英和魔王、示範與教學不算、舊存檔相容';
   },
 
   async 存檔與接續() {

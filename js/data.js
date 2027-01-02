@@ -54,7 +54,7 @@ export const CHAPTERS = [
 export const DIFFS = {
   soft: { name: '棉紙', desc: '預警更長，紙心 +1', wind: 1.28, tok: 2, spd: 0.88, hp: 1, bhp: 0.85, light: 0.8, heart: 1 },
   norm: { name: '宣紙', desc: '標準的夜', wind: 1, tok: 3, spd: 1, hp: 1, bhp: 1, light: 1, heart: 0 },
-  hard: { name: '砂紙', desc: '更快、更密、精英成群', wind: 0.78, tok: 5, spd: 1.16, hp: 1, bhp: 1.3, light: 1.5, heart: 0, elite: 0.16 },
+  hard: { name: '砂紙', desc: '更快、更密、菁英成群', wind: 0.78, tok: 5, spd: 1.16, hp: 1, bhp: 1.3, light: 1.5, heart: 0, elite: 0.16 },
 };
 // endless: unlock wave, budget cost, weight
 export const ENDLESS = [['frog', 1, 1, 5], ['moth', 1, 0.6, 4], ['lantern', 2, 1.6, 3], ['pouch', 3, 1.4, 2.4], ['spinner', 4, 1.6, 3], ['box', 6, 2.4, 2], ['brolly', 8, 2.6, 2], ['kite', 10, 3.6, 1.5], ['shade', 12, 3, 2]];
